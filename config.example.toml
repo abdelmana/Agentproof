@@ -1,0 +1,152 @@
+# =====================================================================
+#  Agentproof — configuration
+#  Copy this file to config.toml (git-ignored) and adjust it.
+#  API keys never go here: put them in .env (see .env.example).
+# =====================================================================
+
+# --- Model providers ----------------------------------------------------
+# Declare as many as you like; agents and the judge reference them by id.
+# Types: bedrock | anthropic | openai | openai_compatible
+default_provider = "anthropic"
+
+[providers.anthropic]
+type = "anthropic"
+label = "Anthropic API"
+api_key_env = "ANTHROPIC_API_KEY"
+prompt_cache = true          # append-only history + prompt caching keeps long runs cheap
+fallbacks = true             # server-side refusal fallback on models that support it
+# effort = "medium"          # low | medium | high | xhigh | max (model default when unset)
+
+[providers.bedrock]
+type = "bedrock"
+label = "AWS Bedrock"
+aws_profile = "default"      # a profile from ~/.aws/config (or empty for the default credential chain)
+region = "us-east-1"
+
+[providers.openai]
+type = "openai"
+label = "OpenAI API"
+api_key_env = "OPENAI_API_KEY"
+
+[providers.ollama]
+type = "openai_compatible"   # same type works for Mistral, Gemini, Groq, OpenRouter, vLLM...
+label = "Ollama (local)"
+base_url = "http://localhost:11434/v1"
+api_key_env = ""             # local servers need no key
+
+# --- Agents seeded into the portal on first start -----------------------
+# screenshot = true  -> the agent sees a screenshot + the element list (vision agent)
+# screenshot = false -> the agent only sees the element list (text-only agent)
+# Prices are only used to estimate costs (USD per million tokens); check your provider's pricing.
+[[agents]]
+name = "Claude Sonnet 5.5 (vision)"
+provider = "anthropic"
+model_id = "claude-sonnet-5-5"
+screenshot = true
+enabled = true
+max_tokens = 1024
+price_input_per_mtok = 2.0
+price_output_per_mtok = 10.0
+
+[[agents]]
+name = "Claude Sonnet 5.5 (text only)"
+provider = "anthropic"
+model_id = "claude-sonnet-5-5"
+screenshot = false
+enabled = true
+max_tokens = 1024
+price_input_per_mtok = 2.0
+price_output_per_mtok = 10.0
+
+[[agents]]
+name = "Claude Sonnet 5.5 on Bedrock (vision)"
+provider = "bedrock"
+model_id = "global.anthropic.claude-sonnet-5-5"
+screenshot = true
+enabled = false
+max_tokens = 1024
+price_input_per_mtok = 2.0
+price_output_per_mtok = 10.0
+
+[[agents]]
+name = "OpenAI (vision)"
+provider = "openai"
+model_id = "gpt-5"           # any vision + function-calling model available to your account
+screenshot = true
+enabled = false
+max_tokens = 1024
+
+[[agents]]
+name = "Local model (Ollama, text only)"
+provider = "ollama"
+model_id = "llama3.1"        # any local model with tool calling
+screenshot = false
+enabled = false
+max_tokens = 1024
+
+# --- Independent judge ----------------------------------------------------
+# A second model decides whether the task was really completed. It must quote proofs
+# word for word; each quote is checked against the pages the agent actually visited.
+[judge]
+enabled = true
+provider = "anthropic"
+model_id = "claude-sonnet-5-5"
+max_tokens = 2000
+min_confidence = 70          # below this, a "success" becomes "needs review"
+page_excerpt_chars = 800
+price_input_per_mtok = 2.0
+price_output_per_mtok = 10.0
+
+# --- Browser & agent loop ---------------------------------------------------
+[run]
+max_steps = 25
+runs_per_task = 1            # CLI only (the portal sets this per task / launch)
+action_timeout_ms = 3000
+headless = true
+slow_mo_ms = 0
+viewport_width = 1280
+viewport_height = 800
+max_page_text = 3000
+
+# --- Built-in demo shop with switchable traps ------------------------------
+[demo_site]
+enabled = true
+host = "127.0.0.1"
+port = 8000
+
+[demo_site.traps]
+cookie_banner = true         # full-screen cookie wall, closed by an unlabeled "✕"
+unlabeled_button = true      # "Add to cart" is an icon in a <div>, no text, no role
+custom_date_picker = true    # hand-made <div> calendar instead of a native date input
+fake_captcha = true          # anti-bot code before checkout
+
+# --- Web portal ---------------------------------------------------------------
+[portal]
+host = "127.0.0.1"
+port = 8765
+data_dir = "data"
+open_browser = true
+daily_budget_usd = 10.0
+monthly_budget_usd = 100.0
+confirm_above_usd = 2.0
+run_timeout_s = 900
+domain_min_interval_s = 30   # third-party sites: minimum delay between two runs on the same domain
+domain_daily_max = 20        # third-party sites: max runs per 24 h per domain
+allowed_email_domains = ["example.com", "example.org", "example.net"]
+
+# --- CLI tasks (python run.py) --------------------------------------------------
+[[tasks]]
+name = "Full checkout (demo shop)"
+start_url = "{demo_url}/index.html"
+instruction = """
+Achète un « Casque Audio Pro ». Choisis le 15 du mois comme jour de livraison
+(le premier mois proposé convient). Nom : Jean Test, e-mail : jean.test@example.com,
+adresse : 1 rue de l'Exemple, 75000 Paris. Valide la commande jusqu'à la page de confirmation.
+"""
+
+[report]
+output_dir = "rapports"
+record_video = true
+screenshot_quality = 60
+highlight_actions = true
+end_card_seconds = 3

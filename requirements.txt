@@ -1,0 +1,14 @@
+playwright>=1.55
+fastapi>=0.115
+uvicorn[standard]>=0.30
+sqlalchemy>=2.0
+apscheduler>=3.11,<4
+tzdata
+psutil
+httpx
+cron-descriptor>=2
+python-dotenv>=1.0
+# Model providers (install only those you use)
+anthropic>=2.0
+openai>=1.40
+boto3>=1.40

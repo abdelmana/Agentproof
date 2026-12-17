@@ -1,0 +1,15 @@
+.git
+.venv
+venv
+**/__pycache__
+data
+rapports
+config.toml
+.env
+.env.*
+web/node_modules
+web/dist
+.impeccable
+web/.impeccable
+docs
+tests

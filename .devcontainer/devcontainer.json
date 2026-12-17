@@ -1,0 +1,15 @@
+{
+  "name": "Agentproof",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "22" }
+  },
+  "postCreateCommand": "pip install -r requirements.txt -r requirements-dev.txt && python -m playwright install --with-deps chromium && cd web && npm ci && npm run build",
+  "postStartCommand": "cp -n config.example.toml config.toml; cp -n .env.example .env; true",
+  "forwardPorts": [8765],
+  "portsAttributes": { "8765": { "label": "Agentproof portal", "onAutoForward": "openBrowser" } },
+  "customizations": {
+    "codespaces": { "openFiles": ["README.md", "config.toml"] },
+    "vscode": { "extensions": ["ms-python.python", "tamasfe.even-better-toml"] }
+  }
+}

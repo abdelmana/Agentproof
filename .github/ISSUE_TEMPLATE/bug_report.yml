@@ -1,0 +1,34 @@
+name: Bug report
+description: Something does not work as described
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, what you saw instead.
+    validations:
+      required: true
+  - type: dropdown
+    id: provider
+    attributes:
+      label: Model provider
+      options: [anthropic, bedrock, openai, openai_compatible, not relevant]
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Model id
+      placeholder: claude-sonnet-5-5
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: The run's worker.log (Proof page → data/media/…) or the terminal output. Remove any secret first.
+      render: text
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      placeholder: Windows 11 / macOS / Docker · Python 3.12 · Node 22

@@ -11,6 +11,8 @@
 
 <img src="docs/images/proof.png" alt="The proof page: verdict, cause, video with step scrubber, and the judge's verified exhibits" width="900">
 
+**[▶ Watch the 30-second tour](docs/media/agentproof-demo.webm)** · [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/abdelmana/Agentproof)
+
 </div>
 
 ---
@@ -131,6 +133,16 @@ python -m venv .venv
 ```
 
 On Windows, `portail.bat` does all of the above in one double-click. Requirements: Python 3.12+, Node 20+.
+
+**With Docker** (Chromium included):
+
+```bash
+docker build -t agentproof .
+docker run --rm -p 8765:8765 --env-file .env -v "$PWD/data:/app/data" agentproof
+```
+
+**In the browser:** open the repository in GitHub Codespaces — dependencies install themselves and the portal port is forwarded.
+**Zero-cost try:** declare an Ollama provider and a local model with tool calling — no API key, nothing leaves your machine.
 
 The portal ships with a **demo shop in two versions** — with four switchable traps (cookie wall, unnamed icon button,
 custom date picker, CAPTCHA) and fixed — so the first run works without touching a real site.

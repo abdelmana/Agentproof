@@ -1,4 +1,4 @@
-// Client HTTP minimal : JSON, erreurs lisibles (le backend renvoie detail + code).
+// Minimal HTTP client: JSON, readable errors (the backend returns detail + code).
 
 export class ApiError extends Error {
   status: number
@@ -32,7 +32,7 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
   const body = text ? JSON.parse(text) : null
   if (!res.ok) {
     const { detail: _d, code, ...extra } = (body ?? {}) as Record<string, unknown>
-    throw new ApiError(res.status, messageOf(body, `Erreur ${res.status}`), String(code ?? ''), extra)
+    throw new ApiError(res.status, messageOf(body, `Error ${res.status}`), String(code ?? ''), extra)
   }
   return body as T
 }

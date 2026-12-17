@@ -1,4 +1,4 @@
-"""Dépendances FastAPI communes."""
+"""Shared FastAPI dependencies."""
 import functools
 
 from fastapi import HTTPException
@@ -16,12 +16,12 @@ def _default_workspace_id():
 
 
 def workspace_id() -> int:
-    """Espace courant. Aujourd'hui l'espace par défaut ; demain lu depuis le jeton de connexion."""
+    """Current workspace. Today the default workspace; later read from the login token."""
     return _default_workspace_id()
 
 
 def get_or_404(session, model, obj_id, ws):
     obj = session.get(model, obj_id)
     if obj is None or getattr(obj, "workspace_id", ws) != ws:
-        raise HTTPException(404, "Introuvable")
+        raise HTTPException(404, "Not found")
     return obj

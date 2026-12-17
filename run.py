@@ -1,10 +1,10 @@
-"""Crash-test d'agents IA : envoie des agents réaliser des tâches sur un site et produit un rapport.
+"""AI agent crash-test: sends agents to carry out tasks on a site and produces a report.
 
-Usage :
-    .venv/Scripts/python run.py                  # campagne complète selon config.toml
-    .venv/Scripts/python run.py --config x.toml  # autre fichier de configuration
-    .venv/Scripts/python run.py --serve          # lance seulement le site démo pour le visiter
-    .venv/Scripts/python run.py --sans-pieges    # même campagne sur le site démo "corrigé"
+Usage:
+    .venv/Scripts/python run.py                  # full campaign as defined in config.toml
+    .venv/Scripts/python run.py --config x.toml  # another configuration file
+    .venv/Scripts/python run.py --serve          # only start the demo shop to browse it
+    .venv/Scripts/python run.py --no-traps       # same campaign on the "fixed" demo shop
 """
 import argparse
 import re
@@ -24,8 +24,8 @@ def slug(text):
 
 def serve_only(cfg):
     server = demo_server.start(cfg)
-    print(f"Site démo : {cfg['demo_url']}/index.html  (Ctrl+C pour arrêter)")
-    print("Pièges actifs :", ", ".join(k for k, v in cfg["demo_site"]["traps"].items() if v) or "aucun")
+    print(f"Demo shop: {cfg['demo_url']}/index.html  (Ctrl+C to stop)")
+    print("Active traps:", ", ".join(k for k, v in cfg["demo_site"]["traps"].items() if v) or "none")
     try:
         while True:
             time.sleep(1)
@@ -48,14 +48,14 @@ def campaign(cfg):
                 for agent_cfg in cfg["agents"]:
                     for attempt in range(1, run_cfg["runs_per_task"] + 1):
                         name = f"{len(runs) + 1:02d}-{slug(task['name'])}-{slug(agent_cfg['name'])}"
-                        print(f"\n▶ {task['name']} · {agent_cfg['name']} · essai {attempt}")
+                        print(f"\n▶ {task['name']} · {agent_cfg['name']} · run {attempt}")
                         entry = {"task": task["name"], "agent": agent_cfg["name"], "model_id": agent_cfg["model_id"],
                                  "attempt": attempt, "dir": name}
                         entry.update(engine.execute_run(cfg, browser, task, agent_cfg, out_dir / name))
                         runs.append(entry)
                         j = entry.get("judge")
-                        judged = f"  (juge : {j['confiance']} % de confiance, " \
-                                 f"{sum(p['verifiee'] for p in j['preuves'])}/{len(j['preuves'])} preuve(s) vérifiée(s))" if j else ""
+                        judged = f"  (judge: {j['confiance']}% confidence, " \
+                                 f"{sum(p['verifiee'] for p in j['preuves'])}/{len(j['preuves'])} proof(s) verified)" if j else ""
                         print(f"  → {entry['verdict_label']}{judged}")
             browser.close()
     finally:
@@ -63,27 +63,28 @@ def campaign(cfg):
             server.shutdown()
 
     path, groups = report.write(cfg, runs, out_dir, started_at)
-    print("\n=== Synthèse ===")
+    print("\n=== Summary ===")
     for g in groups:
-        print(f"  {g['rate']:3d} %  {g['agent']} · {g['task']}  ({g['ok']}/{g['runs']}, {g['steps']} étapes, {g['tokens']} tokens)")
-    print(f"\nRapport : {path}")
+        print(f"  {g['rate']:3d}%  {g['agent']} · {g['task']}  ({g['ok']}/{g['runs']}, {g['steps']} steps, {g['tokens']} tokens)")
+    print(f"\nReport: {path}")
 
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    parser = argparse.ArgumentParser(description="Crash-test d'agents IA")
+    parser = argparse.ArgumentParser(description="AI agent crash-test")
     default_cfg = Path(__file__).with_name("config.toml")
     if not default_cfg.exists():
         default_cfg = Path(__file__).with_name("config.example.toml")
     parser.add_argument("--config", default=str(default_cfg))
-    parser.add_argument("--serve", action="store_true", help="lancer seulement le site démo")
-    parser.add_argument("--sans-pieges", action="store_true", help="désactiver tous les pièges (site corrigé)")
+    parser.add_argument("--serve", action="store_true", help="only start the demo shop")
+    parser.add_argument("--no-traps", "--sans-pieges", dest="no_traps", action="store_true",
+                        help="disable every trap (fixed shop)")
     args = parser.parse_args()
     try:
         cfg = config.load(args.config)
     except config.ConfigError as exc:
-        sys.exit(f"Configuration invalide : {exc}")
-    if args.sans_pieges:
+        sys.exit(f"Invalid configuration: {exc}")
+    if args.no_traps:
         cfg["demo_site"]["traps"] = {name: False for name in cfg["demo_site"]["traps"]}
     if args.serve:
         serve_only(cfg)

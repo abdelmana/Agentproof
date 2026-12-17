@@ -1,4 +1,4 @@
-"""Modèle de données. Chaque table métier porte workspace_id : un espace = un futur client."""
+"""Data model. Every business table carries workspace_id: one workspace = one future customer."""
 from datetime import datetime
 
 from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text
@@ -43,7 +43,7 @@ class Task(Base):
     success_text_contains: Mapped[list] = mapped_column(JSON, default=list)
     safety_level: Mapped[str] = mapped_column(String(20), default="lecture_seule")  # lecture_seule | jusqu_au_seuil | transactionnel
     stop_point: Mapped[str] = mapped_column(String(300), default="")
-    importance: Mapped[int] = mapped_column(Integer, default=1)             # 1 normale, 2 critique
+    importance: Mapped[int] = mapped_column(Integer, default=1)             # 1 normal, 2 critical
     max_steps: Mapped[int | None] = mapped_column(Integer, nullable=True)
     runs_per_agent: Mapped[int] = mapped_column(Integer, default=1)
     agent_ids: Mapped[list] = mapped_column(JSON, default=list)
@@ -63,7 +63,7 @@ class Agent(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id"), index=True)
     name: Mapped[str] = mapped_column(String(120))
-    provider: Mapped[str] = mapped_column(String(40), default="")       # id d'un [providers.<id>] de config.toml
+    provider: Mapped[str] = mapped_column(String(40), default="")       # id of a [providers.<id>] in config.toml
     model_id: Mapped[str] = mapped_column(String(200))
     screenshot: Mapped[bool] = mapped_column(Boolean, default=True)
     max_tokens: Mapped[int] = mapped_column(Integer, default=1024)
@@ -94,7 +94,7 @@ class Schedule(Base):
 
 
 class Launch(Base):
-    """Campagne : un ensemble d'essais lancés ensemble (à la main, par planification ou importés)."""
+    """Campaign: a set of runs launched together (manually, by a schedule or imported)."""
     __tablename__ = "launches"
     id: Mapped[int] = mapped_column(primary_key=True)
     workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id"), index=True)
@@ -109,7 +109,7 @@ class Launch(Base):
 
 
 class Run(Base):
-    """Essai : une tâche × un agent × une répétition."""
+    """Run: one task × one agent × one repetition."""
     __tablename__ = "runs"
     id: Mapped[int] = mapped_column(primary_key=True)
     workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id"), index=True)
@@ -183,12 +183,12 @@ class Step(Base):
     result: Mapped[str] = mapped_column(Text, default="")
     is_error: Mapped[bool] = mapped_column(Boolean, default=False)
     duration_s: Mapped[float] = mapped_column(Float, default=0.0)
-    t_start: Mapped[float] = mapped_column(Float, default=0.0)   # position dans la vidéo (s)
+    t_start: Mapped[float] = mapped_column(Float, default=0.0)   # position in the video (s)
     screenshot: Mapped[str] = mapped_column(String(60), default="")
 
 
 class Issue(Base):
-    """Obstacle relevé sur une page (décrit le site), avec sa gravité et sa correction."""
+    """Issue found on a page (describes the site), with its severity and how to fix it."""
     __tablename__ = "issues"
     id: Mapped[int] = mapped_column(primary_key=True)
     workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id"), index=True)
@@ -205,7 +205,7 @@ class Issue(Base):
 
 
 class Proof(Base):
-    """Pièce : citation du juge, vérifiée (ou rejetée) dans les pages réellement visitées."""
+    """Exhibit: a judge quote, verified (or rejected) against the pages actually visited."""
     __tablename__ = "proofs"
     id: Mapped[int] = mapped_column(primary_key=True)
     run_id: Mapped[int] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"), index=True)

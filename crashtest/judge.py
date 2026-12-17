@@ -1,51 +1,58 @@
-"""Juge IA indépendant : décide si la tâche est accomplie, en citant des preuves vérifiées automatiquement."""
+"""Independent AI judge: decides whether the task was completed, quoting proofs that are checked automatically."""
 import re
 import unicodedata
 
-SYSTEM_PROMPT = """Tu es un juge indépendant. Tu vérifies si un agent IA a réellement accompli une tâche sur un site web.
-Ne crois pas l'agent sur parole : son message final peut être faux. Base-toi uniquement sur les preuves fournies :
-le texte des pages visitées, la capture d'écran finale et le résultat de chaque action.
+SYSTEM_PROMPT = """You are an independent judge. You check whether an AI agent really completed a task on a website.
+Do not take the agent's word for it: its final message may be wrong. Rely only on the evidence provided:
+the text of the visited pages, the final screenshot and the result of each action.
 
-Verdicts possibles :
-- "reussi" : une preuve claire montre que l'objectif FINAL de la tâche est atteint (ex. message de confirmation,
-  compte créé, commande validée). Avoir seulement rempli un formulaire ne suffit pas.
-- "echec" : les preuves montrent que l'objectif n'est pas atteint (abandon, erreur affichée, étape non validée).
-- "incertain" : les preuves ne permettent pas de trancher.
+Possible verdicts:
+- "success": clear proof shows that the FINAL goal of the task is reached (e.g. a confirmation message,
+  an account created, an order placed). Merely filling in a form is not enough.
+- "failure": the evidence shows that the goal is not reached (agent gave up, error displayed, step not submitted).
+- "uncertain": the evidence does not allow a decision.
 
-Chaque preuve est une citation EXACTE, copiée mot pour mot depuis un texte de page fourni, avec sa source
-(ex. "P3" ou "FINALE"). Les citations sont vérifiées automatiquement : une citation inexacte est rejetée.
-Cite aussi les preuves d'échec (message d'erreur, CAPTCHA, champ manquant) quand il y en a.
-Réponds uniquement en appelant l'outil "rendre_verdict"."""
+Each proof is an EXACT quote, copied word for word from one of the page texts provided, with its source
+(e.g. "P3" or "FINAL"). Quotes are checked automatically: an inexact quote is rejected.
+Also quote proofs of failure (error message, CAPTCHA, missing field) when there are any.
+Answer only by calling the "submit_verdict" tool."""
 
-# Preuves en champs plats (preuve_1_..., preuve_2_...) : les listes d'objets imbriqués
-# sont mal restituées par certains modèles via Converse.
+TOOL_NAME = "submit_verdict"
+FINAL_ID = "FINALE"        # internal id of the final page (stored in found_in; the frontend checks it)
+FINAL_SHOWN = "FINAL"      # what the model sees and cites
+
+# Proofs as flat fields (proof_1_..., proof_2_...): nested lists of objects
+# are rendered poorly by some models through Converse.
 MAX_PROOFS = 3
 _PROOF_FIELDS = {}
 for _i in range(1, MAX_PROOFS + 1):
     _PROOF_FIELDS |= {
-        f"preuve_{_i}_source": {"type": "string", "description": "Page de la preuve : P1, P2... ou FINALE."},
-        f"preuve_{_i}_citation": {"type": "string", "description": "Texte copié mot pour mot depuis cette page."},
-        f"preuve_{_i}_explication": {"type": "string", "description": "Ce que cette citation prouve."},
+        f"proof_{_i}_source": {"type": "string", "description": f"Page of the proof: P1, P2... or {FINAL_SHOWN}."},
+        f"proof_{_i}_quote": {"type": "string", "description": "Text copied word for word from that page."},
+        f"proof_{_i}_explanation": {"type": "string", "description": "What this quote proves."},
     }
 
 VERDICT_TOOL = {
-    "name": "rendre_verdict",
-    "description": f"Rendre le verdict sur l'accomplissement de la tâche, avec 1 à {MAX_PROOFS} preuves.",
+    "name": TOOL_NAME,
+    "description": f"Submit the verdict on whether the task was completed, with 1 to {MAX_PROOFS} proofs.",
     "schema": {
         "type": "object",
         "properties": {
-            "objectif_final": {"type": "string", "description": "Ce qui doit être visible si la tâche est vraiment accomplie."},
-            "verdict": {"type": "string", "enum": ["reussi", "echec", "incertain"]},
-            "confiance": {"type": "integer", "description": "Confiance de 0 à 100."},
-            "raisonnement": {"type": "string", "description": "Explication courte (3 phrases max)."},
+            "final_goal": {"type": "string", "description": "What must be visible if the task is really completed."},
+            "verdict": {"type": "string", "enum": ["success", "failure", "uncertain"]},
+            "confidence": {"type": "integer", "description": "Confidence from 0 to 100."},
+            "reasoning": {"type": "string", "description": "Short explanation (3 sentences max)."},
             **_PROOF_FIELDS,
         },
-        "required": ["objectif_final", "verdict", "confiance", "raisonnement",
-                     "preuve_1_source", "preuve_1_citation", "preuve_1_explication"],
+        "required": ["final_goal", "verdict", "confidence", "reasoning",
+                     "proof_1_source", "proof_1_quote", "proof_1_explanation"],
     },
 }
 
-LABELS = {"reussi": "Réussi", "echec": "Échec", "incertain": "Incertain"}
+# Model verdict -> internal verdict code (legacy French values are accepted as-is).
+VERDICTS = {"success": "reussi", "failure": "echec", "uncertain": "incertain",
+            "reussi": "reussi", "echec": "echec", "incertain": "incertain"}
+LABELS = {"reussi": "Success", "echec": "Failure", "incertain": "Uncertain"}
 
 
 def _norm(text):
@@ -56,7 +63,7 @@ def _norm(text):
 
 
 def _sources(run):
-    """Pages vues pendant l'essai, numérotées P1, P2... (sans doublons), plus la page FINALE."""
+    """Pages seen during the run, numbered P1, P2... (without duplicates), plus the final page."""
     sources, seen = {}, set()
     for page in run["pages"]:
         key = (page["url"], page["text"])
@@ -64,50 +71,65 @@ def _sources(run):
             continue
         seen.add(key)
         sources[f"P{len(sources) + 1}"] = page
-    sources["FINALE"] = {"etape": "fin", "url": run["final_url"], "text": run["final_text"]}
+    sources[FINAL_ID] = {"etape": "fin", "url": run["final_url"], "text": run["final_text"]}
     return sources
+
+
+def _shown(sid):
+    return FINAL_SHOWN if sid == FINAL_ID else sid
 
 
 def _journal(run):
     lines = []
     for s in run["steps"]:
         params = ", ".join(f"{k}={v!r}" for k, v in s["params"].items())
-        lines.append(f"étape {s['n']} : {s['action']}({params}) -> {s.get('resultat', '')}")
-    return "\n".join(lines) or "(aucune action)"
+        lines.append(f"step {s['n']}: {s['action']}({params}) -> {s.get('resultat', '')}")
+    return "\n".join(lines) or "(no action)"
+
+
+ENDINGS = {"terminer": "finish", "abandonner": "give_up", "max_etapes": "step limit reached", "erreur": "error"}
+MOTIFS = {"captcha": "captcha", "element_introuvable": "element_not_found", "page_bloquee": "page_blocked",
+          "information_manquante": "missing_information", "autre": "other"}
 
 
 def _prompt(task, run, sources, page_excerpt):
+    fin, motif = run["outcome"]["fin"], run["outcome"].get("motif", "")
     parts = [
-        f"TÂCHE DONNÉE À L'AGENT :\n{task['instruction']}",
-        f"\nJOURNAL DES ACTIONS :\n{_journal(run)}",
-        f"\nFIN DE L'ESSAI : {run['outcome']['fin']} {run['outcome'].get('motif', '')}".rstrip(),
-        f"Message final de l'agent (non fiable) : {run['outcome'].get('details', '')}",
-        "\nTEXTES DES PAGES VISITÉES :",
+        f"TASK GIVEN TO THE AGENT:\n{task['instruction']}",
+        f"\nACTION LOG:\n{_journal(run)}",
+        f"\nEND OF THE RUN: {ENDINGS.get(fin, fin)} {MOTIFS.get(motif, motif)}".rstrip(),
+        f"Agent's final message (unreliable): {run['outcome'].get('details', '')}",
+        "\nTEXTS OF THE VISITED PAGES:",
     ]
     for sid, page in sources.items():
-        limit = None if sid == "FINALE" else page_excerpt
-        parts.append(f"\n[{sid}] étape {page['etape']} — {page['url']}\n{page['text'][:limit]}")
-    parts.append("\nLa capture d'écran jointe montre la page FINALE.")
+        limit = None if sid == FINAL_ID else page_excerpt
+        step = "end" if page["etape"] == "fin" else page["etape"]
+        parts.append(f"\n[{_shown(sid)}] step {step} — {page['url']}\n{page['text'][:limit]}")
+    parts.append(f"\nThe attached screenshot shows the {FINAL_SHOWN} page.")
     return "\n".join(parts)
 
 
 def _proofs(answer):
     proofs = []
     for i in range(1, MAX_PROOFS + 1):
-        quote = str(answer.get(f"preuve_{i}_citation") or "").strip()
+        quote = str(answer.get(f"proof_{i}_quote") or answer.get(f"preuve_{i}_citation") or "").strip()
         if quote:
-            proofs.append({"source": str(answer.get(f"preuve_{i}_source") or ""), "citation": quote,
-                           "ce_que_ca_prouve": str(answer.get(f"preuve_{i}_explication") or "")})
+            proofs.append({"source": str(answer.get(f"proof_{i}_source") or answer.get(f"preuve_{i}_source") or ""),
+                           "citation": quote,
+                           "ce_que_ca_prouve": str(answer.get(f"proof_{i}_explanation")
+                                                   or answer.get(f"preuve_{i}_explication") or "")})
     return proofs
 
 
 def _verify(proofs, sources):
-    """Marque chaque preuve comme vérifiée si la citation figure vraiment dans la page citée (ou une autre)."""
+    """Marks each proof as verified if the quote really appears in the cited page (or another one)."""
     texts = {sid: _norm(p["text"]) for sid, p in sources.items()}
     checked = []
     for proof in proofs:
         quote = _norm(proof.get("citation", ""))
         source = str(proof.get("source", "")).strip().upper()
+        if source in (FINAL_SHOWN, FINAL_ID):
+            source = FINAL_ID
         found_in = None
         if len(quote) >= 4:
             if quote in texts.get(source, ""):
@@ -121,7 +143,7 @@ def _verify(proofs, sources):
 
 
 def evaluate(provider, judge_cfg, task, run, final_screenshot):
-    """Demande le verdict au juge et vérifie ses preuves. Renvoie un dict prêt pour le rapport."""
+    """Asks the judge for its verdict and checks its proofs. Returns a dict ready for the report."""
     sources = _sources(run)
     content = [{"text": _prompt(task, run, sources, judge_cfg["page_excerpt_chars"])}]
     if final_screenshot:
@@ -134,35 +156,34 @@ def evaluate(provider, judge_cfg, task, run, final_screenshot):
         result = provider.chat(judge_cfg["model_id"], SYSTEM_PROMPT, messages, [VERDICT_TOOL], judge_cfg["max_tokens"])
         usage["input"] += result.usage["input"]
         usage["output"] += result.usage["output"]
-        answer = next((c.input for c in result.tool_calls if c.name == "rendre_verdict"), None)
+        answer = next((c.input for c in result.tool_calls if c.name in (TOOL_NAME, "rendre_verdict")), None)
         if answer:
             break
-        messages += [result.assistant, {"role": "user", "content": [{"text": "Appelle l'outil rendre_verdict."}]}]
+        messages += [result.assistant, {"role": "user", "content": [{"text": f"Call the {TOOL_NAME} tool."}]}]
 
     if not answer:
         return {"verdict": "incertain", "verdict_modele": "", "confiance": 0, "objectif_final": "",
-                "raisonnement": "Le juge n'a pas rendu de verdict.", "preuves": [], "usage": usage,
+                "raisonnement": "The judge did not return a verdict.", "preuves": [], "usage": usage,
                 "model_id": judge_cfg["model_id"], "note": ""}
 
     proofs = _verify(_proofs(answer), sources)
-    verdict = answer.get("verdict", "incertain")
-    if verdict not in LABELS:
-        verdict = "incertain"
+    raw_verdict = str(answer.get("verdict", "")).strip().lower()
+    verdict = VERDICTS.get(raw_verdict, "incertain")
     try:
-        confidence = max(0, min(100, int(answer.get("confiance", 0))))
+        confidence = max(0, min(100, int(answer.get("confidence", answer.get("confiance", 0)))))
     except (TypeError, ValueError):
         confidence = 0
     note = ""
     if verdict == "reussi" and not any(p["verifiee"] for p in proofs):
-        verdict, note = "incertain", "Aucune preuve de réussite n'a pu être retrouvée dans les pages : verdict ramené à « incertain »."
+        verdict, note = "incertain", "No proof of success could be found in the pages: verdict downgraded to \"uncertain\"."
     elif verdict == "reussi" and confidence < judge_cfg["min_confidence"]:
-        verdict, note = "incertain", f"Confiance {confidence} % inférieure au seuil de {judge_cfg['min_confidence']} %."
+        verdict, note = "incertain", f"Confidence {confidence}% is below the {judge_cfg['min_confidence']}% threshold."
     return {
         "verdict": verdict,
         "verdict_modele": answer.get("verdict", ""),
         "confiance": confidence,
-        "objectif_final": answer.get("objectif_final", ""),
-        "raisonnement": answer.get("raisonnement", ""),
+        "objectif_final": answer.get("final_goal") or answer.get("objectif_final", ""),
+        "raisonnement": answer.get("reasoning") or answer.get("raisonnement", ""),
         "preuves": proofs,
         "note": note,
         "usage": usage,

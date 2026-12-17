@@ -139,9 +139,9 @@ allowed_email_domains = ["example.com", "example.org", "example.net"]
 name = "Full checkout (demo shop)"
 start_url = "{demo_url}/index.html"
 instruction = """
-Achète un « Casque Audio Pro ». Choisis le 15 du mois comme jour de livraison
-(le premier mois proposé convient). Nom : Jean Test, e-mail : jean.test@example.com,
-adresse : 1 rue de l'Exemple, 75000 Paris. Valide la commande jusqu'à la page de confirmation.
+Buy a "Pro Audio Headset". Pick the 15th of the month as the delivery day
+(the first month offered is fine). Name: John Test, email: john.test@example.com,
+address: 1 Example Street, 75000 Paris. Place the order, up to the confirmation page.
 """
 
 [report]

@@ -54,7 +54,7 @@ export function Empty({ title, children, action }: { title: string; children?: R
   )
 }
 
-export function Loading({ label = 'Chargement…' }: { label?: string }) {
+export function Loading({ label = 'Loading…' }: { label?: string }) {
   return <div className="loading" aria-live="polite">{label}</div>
 }
 
@@ -63,7 +63,7 @@ export function ErrorNote({ error }: { error: unknown }) {
   return <Note kind="alert">{error instanceof Error ? error.message : String(error)}</Note>
 }
 
-/** Plaque d'agent : nom fixe, perception, modèle — réutilisée partout. */
+/** Agent plate: fixed name, perception, model — reused everywhere. */
 export function AgentPlate({ agent, inline, stacked }: { agent: Pick<Agent, 'name' | 'model_id'> & { perception?: string; provider?: string }; inline?: boolean; stacked?: boolean }) {
   const { on } = usePresentation()
   return (
@@ -91,7 +91,7 @@ export function Drawer({ open, onClose, title, children, footer, labelledBy = 'd
         <div className="drawer-inner">
           <div className="drawer-head">
             <h2 id={labelledBy}>{title}</h2>
-            <button className="btn ghost small" onClick={onClose}>Fermer <span className="kbd">Échap</span></button>
+            <button className="btn ghost small" onClick={onClose}>Close <span className="kbd">Esc</span></button>
           </div>
           <div className="drawer-body">{children}</div>
           {footer && <div className="drawer-foot">{footer}</div>}
@@ -103,11 +103,11 @@ export function Drawer({ open, onClose, title, children, footer, labelledBy = 'd
 
 export function Reliability({ value, n }: { value?: string | null; n: number }) {
   if (!value) return null
-  const label = value === 'indicatif' ? 'indicatif' : value === 'fiable' ? 'fiable' : 'publiable'
-  return <span className={`tag ${value === 'publiable' ? 'ink' : ''}`} title={`${n} essai(s) valide(s)`}>n = {n} · {label}</span>
+  const label = value === 'indicatif' ? 'indicative' : value === 'fiable' ? 'reliable' : 'publishable'
+  return <span className={`tag ${value === 'publiable' ? 'ink' : ''}`} title={`${n} valid run${n === 1 ? '' : 's'}`}>n = {n} · {label}</span>
 }
 
-/** Note A–E dans un carré dont la taille suit le texte environnant (tableau ou grand chiffre). */
+/** A–E grade in a square that scales with the surrounding text (table or big figure). */
 export function Grade({ grade, score }: { grade?: string | null; score?: number | null }) {
   if (!grade || score === null || score === undefined) return <span className="muted">—</span>
   return (

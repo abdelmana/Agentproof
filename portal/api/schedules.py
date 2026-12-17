@@ -7,7 +7,7 @@ from ..db import get_session, session_scope
 from ..deps import get_or_404, workspace_id
 from ..models import Agent, Schedule, Task
 
-router = APIRouter(tags=["planifications"])
+router = APIRouter(tags=["schedules"])
 
 
 class ScheduleIn(BaseModel):

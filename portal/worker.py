@@ -1,7 +1,7 @@
-"""Processus d'essai : `python -m portal.worker <run_id>`.
+"""Run process: `python -m portal.worker <run_id>`.
 
-Lancé par le superviseur, un essai à la fois. Isolé dans son propre processus : Playwright (API synchrone)
-y tourne sans boucle asyncio, et un essai bloqué peut être tué sans toucher au portail.
+Started by the supervisor, one run at a time. Isolated in its own process: Playwright (sync API)
+runs there without an asyncio loop, and a stuck run can be killed without touching the portal.
 """
 import json
 import sys
@@ -10,7 +10,7 @@ import traceback
 from playwright.sync_api import sync_playwright
 
 from crashtest import demo_server, engine
-from crashtest.audit import RULES
+from crashtest.audit import rule
 
 from . import catalog, launching, safety, settings
 from .db import session_scope, utcnow
@@ -39,15 +39,15 @@ def main(run_id: int):
     with session_scope() as s:
         run = s.get(Run, run_id)
         if run is None or run.status != "running":
-            print(f"Essai {run_id} introuvable ou non réservé ; arrêt.")
+            print(f"Run {run_id} not found or not claimed; stopping.")
             return
         task, agent_snap, workspace_id = dict(run.task_snapshot), dict(run.agent_snapshot), run.workspace_id
     media = settings.media_dir(workspace_id, run_id)
     media.mkdir(parents=True, exist_ok=True)
-    print(f"▶ Essai {run_id} · {task['name']} · {agent_snap['name']}", flush=True)
+    print(f"▶ Run {run_id} · {task['name']} · {agent_snap['name']}", flush=True)
 
     if task["site_kind"] != "demo" and task["safety_level"] != "transactionnel" and not safety.robots_allows(task["start_url"]):
-        _fail(run_id, "robots.txt du site interdit l'accès automatisé à cette page : essai non lancé.")
+        _fail(run_id, "The site's robots.txt disallows automated access to this page: run not started.")
         return
 
     def on_step(step, usage):
@@ -61,7 +61,7 @@ def main(run_id: int):
             run.in_tokens, run.out_tokens = usage["input"], usage["output"]
             run.cost_usd = round((usage["input"] * agent_snap["price_input_per_mtok"]
                                   + usage["output"] * agent_snap["price_output_per_mtok"]) / 1e6, 5)
-        print(f"   étape {step['n']:2d} : {step.get('action')} — {step.get('raison', '')[:90]}", flush=True)
+        print(f"   step {step['n']:2d}: {step.get('action')} — {step.get('raison', '')[:90]}", flush=True)
 
     def should_stop():
         with session_scope() as s:
@@ -79,7 +79,7 @@ def main(run_id: int):
             browser.close()
     except Exception as exc:
         traceback.print_exc()
-        _fail(run_id, f"{type(exc).__name__} : {exc}")
+        _fail(run_id, f"{type(exc).__name__}: {exc}")
         return
     finally:
         if server:
@@ -132,8 +132,8 @@ def _persist(run_id, workspace_id, entry, agent_snap, cfg):
                         kind_code=catalog.ISSUE_KINDS.get(issue["probleme"], "autre"), kind_label=issue["probleme"],
                         element=issue["element"], sample=issue.get("exemple", "")[:200],
                         occurrences=issue["occurrences"], severity=issue["gravite"],
-                        advice=issue.get("conseil") or RULES.get(issue["probleme"], ("", ""))[1]))
-        # Une erreur technique ne compte pas contre le site : on relance une fois automatiquement.
+                        advice=issue.get("conseil") or (rule(issue["probleme"]) or ("", ""))[1]))
+        # A technical error does not count against the site: retry once automatically.
         if run.verdict_code == "erreur_technique" and run.retry_of is None and not entry.get("cancelled"):
             s.add(Run(workspace_id=run.workspace_id, launch_id=run.launch_id, site_id=run.site_id, task_id=run.task_id,
                       agent_id=run.agent_id, attempt=run.attempt, retry_of=run.id, status="queued", priority=4,

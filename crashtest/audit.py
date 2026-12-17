@@ -1,38 +1,52 @@
-"""Diagnostic statique : relève sur chaque page vue ce qui gêne les agents, avec un conseil de correction."""
+"""Static diagnostics: flags on every page seen what gets in the way of agents, with a fix suggestion."""
 from urllib.parse import urlparse
 
-# type de problème -> (gravité, conseil)
+# issue label -> (severity, advice). Severity codes stay in French (stored in the database).
 RULES = {
-    "CAPTCHA / vérification anti-robot": (
+    "CAPTCHA / anti-bot check": (
         "bloquant",
-        "Les agents légitimes ne résolvent pas les CAPTCHA. Proposez une alternative : compte authentifié, "
-        "Web Bot Auth (agents signés) ou détection côté serveur sans défi visuel.",
+        "Legitimate agents do not solve CAPTCHAs. Offer an alternative: an authenticated account, "
+        "Web Bot Auth (signed agents) or server-side detection without a visual challenge.",
     ),
-    "Fenêtre plein écran qui bloque la page": (
+    "Full-screen overlay blocking the page": (
         "bloquant",
-        "Évitez les bannières plein écran. Si elle est nécessaire, donnez-lui un bouton <button> clairement "
-        "nommé (« Accepter les cookies ») et role=\"dialog\" avec aria-label.",
+        "Avoid full-screen banners. If one is required, give it a clearly named <button> "
+        "(\"Accept cookies\") and role=\"dialog\" with an aria-label.",
     ),
-    "Élément interactif sans nom accessible": (
+    "Interactive element without an accessible name": (
         "élevé",
-        "Ajoutez un texte visible ou un aria-label (ex. aria-label=\"Ajouter au panier\"). "
-        "Sans nom, un agent ne sait pas à quoi sert l'élément.",
+        "Add visible text or an aria-label (e.g. aria-label=\"Add to cart\"). "
+        "Without a name, an agent cannot tell what the element does.",
     ),
-    "Champ de formulaire sans étiquette": (
+    "Form field without a label": (
         "élevé",
-        "Associez un <label for=...> ou un aria-label au champ. Une indication (placeholder) ne suffit pas.",
+        "Associate a <label for=...> or an aria-label with the field. A placeholder is not enough.",
     ),
-    "Élément cliquable non sémantique": (
+    "Non-semantic clickable element": (
         "moyen",
-        "Utilisez <button> ou <a href>. À défaut : role=\"button\", tabindex=\"0\" et un nom accessible. "
-        "Pour une date, préférez <input type=\"date\">.",
+        "Use <button> or <a href>. Failing that: role=\"button\", tabindex=\"0\" and an accessible name. "
+        "For a date, prefer <input type=\"date\">.",
     ),
 }
 SEVERITY_ORDER = {"bloquant": 0, "élevé": 1, "moyen": 2}
 
+# Labels used before the English translation (old imported reports and old database rows).
+LEGACY_LABELS = {
+    "CAPTCHA / vérification anti-robot": "CAPTCHA / anti-bot check",
+    "Fenêtre plein écran qui bloque la page": "Full-screen overlay blocking the page",
+    "Élément interactif sans nom accessible": "Interactive element without an accessible name",
+    "Champ de formulaire sans étiquette": "Form field without a label",
+    "Élément cliquable non sémantique": "Non-semantic clickable element",
+}
+
+
+def rule(label):
+    """(severity, advice) for a label, English or legacy French; None if unknown."""
+    return RULES.get(LEGACY_LABELS.get(label, label))
+
 
 def collect(issues, obs):
-    """Ajoute à `issues` (dict) les problèmes vus dans une observation."""
+    """Adds to `issues` (dict) the problems seen in one observation."""
     page = urlparse(obs["url"]).path or "/"
     seen = {}
 
@@ -42,16 +56,16 @@ def collect(issues, obs):
         seen[key]["count"] += 1
 
     if obs["captcha"]:
-        add("CAPTCHA / vérification anti-robot", "page")
+        add("CAPTCHA / anti-bot check", "page")
     for overlay in obs["overlays"]:
-        add("Fenêtre plein écran qui bloque la page", overlay)
+        add("Full-screen overlay blocking the page", overlay)
     for e in obs["elements"]:
         if not e["name"] and not e["text"] and e["tag"] not in ("input", "select", "textarea"):
-            add("Élément interactif sans nom accessible", e["descriptor"])
+            add("Interactive element without an accessible name", e["descriptor"])
         if not e["labelled"]:
-            add("Champ de formulaire sans étiquette", e["descriptor"], e["placeholder"])
+            add("Form field without a label", e["descriptor"], e["placeholder"])
         if not e["semantic"]:
-            add("Élément cliquable non sémantique", e["descriptor"], e["text"])
+            add("Non-semantic clickable element", e["descriptor"], e["text"])
 
     for (pg, kind, element), info in seen.items():
         key = (pg, kind, element)

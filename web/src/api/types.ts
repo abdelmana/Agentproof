@@ -1,4 +1,4 @@
-// Types des réponses de l'API du portail (voir portal/serial.py).
+// Portal API response types (see portal/serial.py).
 
 export type VerdictCode =
   | 'reussi' | 'bloque_captcha' | 'bloque_element' | 'bloque_page' | 'bloque_info' | 'bloque_autre'

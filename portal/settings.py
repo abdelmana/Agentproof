@@ -1,4 +1,4 @@
-"""Réglages globaux du portail : lus une fois depuis config.toml."""
+"""Global portal settings: read once from config.toml."""
 import functools
 import os
 from pathlib import Path
@@ -6,7 +6,7 @@ from pathlib import Path
 from crashtest import config
 
 ROOT = Path(__file__).resolve().parent.parent
-# config.toml (local, non versionné) ; à défaut, l'exemple livré avec le dépôt.
+# config.toml (local, not versioned); otherwise the example shipped with the repository.
 CONFIG_PATH = Path(os.environ.get("CRASHTEST_CONFIG") or
                    (ROOT / "config.toml" if (ROOT / "config.toml").exists() else ROOT / "config.example.toml"))
 WEB_DIST = ROOT / "web" / "dist"

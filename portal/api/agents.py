@@ -46,7 +46,7 @@ def list_agents(days: int = 90, session=Depends(get_session), ws=Depends(workspa
 
 def _check_provider(pid):
     if pid not in settings.cfg()["providers"]:
-        raise HTTPException(422, f"Fournisseur « {pid} » non déclaré dans config.toml ([providers.{pid}]).")
+        raise HTTPException(422, f"Provider '{pid}' is not declared in config.toml ([providers.{pid}]).")
 
 
 @router.post("/agents", status_code=201)
@@ -82,11 +82,11 @@ def test_agent(agent_id: int, session=Depends(get_session), ws=Depends(workspace
     try:
         provider = providers.get(settings.cfg(), agent.provider or settings.cfg()["default_provider"])
         t0 = time.time()
-        result = provider.chat(agent.model_id, "Tu réponds en un mot.",
-                               [{"role": "user", "content": [{"text": "Réponds seulement : OK"}]}], [], 64)
+        result = provider.chat(agent.model_id, "You answer in one word.",
+                               [{"role": "user", "content": [{"text": "Reply only: OK"}]}], [], 64)
         return {"ok": True, "reply": result.text, "latency_s": round(time.time() - t0, 2)}
     except Exception as exc:
-        return {"ok": False, "error": f"{type(exc).__name__} : {str(exc)[:300]}"}
+        return {"ok": False, "error": f"{type(exc).__name__}: {str(exc)[:300]}"}
 
 
 _models_cache: dict[str, tuple[float, list]] = {}
@@ -94,7 +94,7 @@ _models_cache: dict[str, tuple[float, list]] = {}
 
 @router.get("/providers")
 def list_providers():
-    """Fournisseurs déclarés dans config.toml, avec leur état (aucun secret n'est renvoyé)."""
+    """Providers declared in config.toml, with their status (no secret is returned)."""
     cfg = settings.cfg()
     out = []
     for pid in cfg["providers"]:
@@ -102,7 +102,7 @@ def list_providers():
         try:
             status = provider.status()
         except Exception as exc:
-            status = {"ok": False, "detail": f"{type(exc).__name__} : {exc}"}
+            status = {"ok": False, "detail": f"{type(exc).__name__}: {exc}"}
         out.append({"id": pid, "type": provider.type, "label": provider.label(), **status,
                     "default": pid == cfg["default_provider"], "judge": pid == cfg["judge"]["provider"]})
     return out
@@ -112,13 +112,13 @@ def list_providers():
 def provider_models(provider_id: str, refresh: bool = False):
     cfg = settings.cfg()
     if provider_id not in cfg["providers"]:
-        raise HTTPException(404, "Fournisseur inconnu")
+        raise HTTPException(404, "Unknown provider")
     cached = _models_cache.get(provider_id)
     if cached and not refresh and time.time() - cached[0] < 3600:
         return cached[1]
     try:
         models = providers.get(cfg, provider_id).list_models()
     except Exception as exc:
-        raise HTTPException(502, f"Impossible de lister les modèles : {type(exc).__name__} : {str(exc)[:200]}")
+        raise HTTPException(502, f"Cannot list the models: {type(exc).__name__}: {str(exc)[:200]}")
     _models_cache[provider_id] = (time.time(), models)
     return models

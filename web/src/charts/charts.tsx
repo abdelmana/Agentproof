@@ -1,6 +1,6 @@
-// Graphiques SVG du portail. Règles : marques fines (barres ≤ 24 px, extrémité arrondie 4 px côté donnée,
-// carrée côté base), 2 px d'espace entre segments, lignes de 2 px, grille en filets, une seule échelle,
-// survol sur chaque marque, et une vue tableau pour chaque graphique.
+// Portal SVG charts. Rules: thin marks (bars <= 24 px, 4 px rounded end on the data side,
+// square at the base), 2 px gap between segments, 2 px lines, hairline grid, a single scale,
+// hover on every mark, and a table view for every chart.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
@@ -24,13 +24,13 @@ function Tooltip({ tip }: { tip: Tip | null }) {
   return <div className="tooltip" style={{ left: tip.x, top: tip.y }} role="status">{tip.content}</div>
 }
 
-/** Barre horizontale : extrémité de donnée arrondie (4 px), base carrée. */
+/** Horizontal bar: rounded data end (4 px), square base. */
 function hbar(x: number, y: number, w: number, h: number, r = 4) {
   const rr = Math.min(r, w / 2, h / 2)
   if (w <= 0) return ''
   return `M${x},${y} H${x + w - rr} Q${x + w},${y} ${x + w},${y + rr} V${y + h - rr} Q${x + w},${y + h} ${x + w - rr},${y + h} H${x} Z`
 }
-/** Colonne : sommet arrondi, base carrée. */
+/** Column: rounded top, square base. */
 function vbar(x: number, yTop: number, w: number, h: number, r = 4) {
   const rr = Math.min(r, w / 2, h)
   if (h <= 0) return ''
@@ -44,7 +44,7 @@ export function ChartFrame({ legend, table, children, note }: { legend?: ReactNo
       <div className="chart-tools">
         <div className="legend">{legend}</div>
         <button className="btn ghost small" aria-pressed={showTable} onClick={() => setShowTable((v) => !v)}>
-          {showTable ? 'Voir le graphique' : 'Voir le tableau'}
+          {showTable ? 'Show chart' : 'Show table'}
         </button>
       </div>
       {showTable ? <div className="table-wrap">{table}</div> : children}
@@ -53,7 +53,7 @@ export function ChartFrame({ legend, table, children, note }: { legend?: ReactNo
   )
 }
 
-// ---------------------------------------------------------------- Taux de réussite (barres + IC Wilson)
+// ---------------------------------------------------------------- Success rate (bars + Wilson CI)
 export interface RateRow { key: string | number; label: ReactNode; text: string; rate: number | null; lo: number | null; hi: number | null; n: number; sub?: string; href?: string }
 
 export function RateBars({ rows, minN = 5 }: { rows: RateRow[]; minN?: number }) {
@@ -66,19 +66,19 @@ export function RateBars({ rows, minN = 5 }: { rows: RateRow[]; minN?: number })
   const x = (v: number) => labelW + (v / 100) * plotW
   const table = (
     <table className="table">
-      <thead><tr><th>Ligne</th><th className="num">Taux</th><th className="num">IC 90 %</th><th className="num">n valides</th></tr></thead>
-      <tbody>{rows.map((r) => <tr key={r.key}><td>{r.text}</td><td className="num">{r.rate ?? '—'} %</td><td className="num">{r.lo ?? '—'}–{r.hi ?? '—'}</td><td className="num">{r.n}</td></tr>)}</tbody>
+      <thead><tr><th>Row</th><th className="num">Rate</th><th className="num">90% CI</th><th className="num">n valid</th></tr></thead>
+      <tbody>{rows.map((r) => <tr key={r.key}><td>{r.text}</td><td className="num">{r.rate ?? '—'}%</td><td className="num">{r.lo ?? '—'}–{r.hi ?? '—'}</td><td className="num">{r.n}</td></tr>)}</tbody>
     </table>
   )
   return (
-    <ChartFrame table={table} legend={<span>Barre : taux de réussite · trait : intervalle de confiance à 90 % · grisé : moins de {minN} essais</span>}>
+    <ChartFrame table={table} legend={<span>Bar: success rate · whisker: 90% confidence interval · grayed: fewer than {minN} runs</span>}>
       <div className="chart" ref={ref} onMouseLeave={() => setTip(null)}>
         {width > 0 && (
-          <svg width={width} height={rows.length * rowH + 22} role="img" aria-label="Taux de réussite">
+          <svg width={width} height={rows.length * rowH + 22} role="img" aria-label="Success rate">
             {[0, 25, 50, 75, 100].map((t) => (
               <g key={t}>
                 <line className="grid-line" x1={x(t)} x2={x(t)} y1={0} y2={rows.length * rowH} />
-                <text x={x(t)} y={rows.length * rowH + 15} textAnchor="middle">{t} %</text>
+                <text x={x(t)} y={rows.length * rowH + 15} textAnchor="middle">{t}%</text>
               </g>
             ))}
             {rows.map((r, i) => {
@@ -91,9 +91,9 @@ export function RateBars({ rows, minN = 5 }: { rows: RateRow[]; minN?: number })
                     const box = (e.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect()
                     setTip({ x: e.clientX - box.left, y: e.clientY - box.top, content: (
                       <><div className="tt-title">{r.text}</div>
-                        <div className="tt-row"><b>{r.rate ?? '—'} %</b><span>de réussite</span></div>
-                        <div className="tt-row"><span>IC 90 % : {r.lo ?? '—'}–{r.hi ?? '—'} %</span></div>
-                        <div className="tt-row"><span>n = {r.n} essai(s) valide(s){weak ? ' · échantillon faible' : ''}</span></div></>) })
+                        <div className="tt-row"><b>{r.rate ?? '—'}%</b><span>success</span></div>
+                        <div className="tt-row"><span>90% CI: {r.lo ?? '—'}–{r.hi ?? '—'}%</span></div>
+                        <div className="tt-row"><span>n = {r.n} valid run{r.n === 1 ? '' : 's'}{weak ? ' · small sample' : ''}</span></div></>) })
                   }}>
                   <rect className="hit" x={0} y={i * rowH} width={width} height={rowH} />
                   <foreignObject x={0} y={i * rowH} width={labelW - 12} height={rowH}>
@@ -112,7 +112,7 @@ export function RateBars({ rows, minN = 5 }: { rows: RateRow[]; minN?: number })
                     </g>
                   )}
                   <text x={width - valueW + 12} y={i * rowH + rowH / 2 + 4} style={{ fill: 'var(--ink)', fontSize: 13, fontWeight: 600 }} className="num">
-                    {r.rate === null ? '—' : `${Math.round(r.rate)} %`}
+                    {r.rate === null ? '—' : `${Math.round(r.rate)}%`}
                     <tspan style={{ fill: 'var(--ink-3)', fontWeight: 400, fontSize: 11 }}>{`  n=${r.n}`}</tspan>
                   </text>
                 </g>
@@ -126,7 +126,7 @@ export function RateBars({ rows, minN = 5 }: { rows: RateRow[]; minN?: number })
   )
 }
 
-// ---------------------------------------------------------------- Mix de verdicts (100 % empilé)
+// ---------------------------------------------------------------- Verdict mix (100% stacked)
 export interface MixRow { key: string | number; label: ReactNode; text: string; mix: Record<string, number> }
 
 export function VerdictStack({ rows }: { rows: MixRow[] }) {
@@ -142,7 +142,7 @@ export function VerdictStack({ rows }: { rows: MixRow[] }) {
   const present = STACK_ORDER.filter((g) => groups.some((r) => r.counts.find((c) => c.family === g.family)!.n > 0))
   const table = (
     <table className="table">
-      <thead><tr><th>Ligne</th>{present.map((g) => <th key={g.family} className="num">{g.label}</th>)}<th className="num">Total</th></tr></thead>
+      <thead><tr><th>Row</th>{present.map((g) => <th key={g.family} className="num">{g.label}</th>)}<th className="num">Total</th></tr></thead>
       <tbody>{groups.map((r) => <tr key={r.key}><td>{r.text}</td>{present.map((g) => <td key={g.family} className="num">{r.counts.find((c) => c.family === g.family)!.n}</td>)}<td className="num">{r.total}</td></tr>)}</tbody>
     </table>
   )
@@ -150,7 +150,7 @@ export function VerdictStack({ rows }: { rows: MixRow[] }) {
     <ChartFrame table={table} legend={present.map((g) => <span key={g.family}><i style={{ background: FAMILY_COLOR[g.family] }} />{g.label}</span>)}>
       <div className="chart" ref={ref} onMouseLeave={() => setTip(null)}>
         {width > 0 && (
-          <svg width={width} height={groups.length * rowH} role="img" aria-label="Répartition des verdicts">
+          <svg width={width} height={groups.length * rowH} role="img" aria-label="Verdict breakdown">
             {groups.map((r, i) => {
               const y = i * rowH + (rowH - barH) / 2
               const visible = r.counts.filter((c) => c.n > 0)
@@ -169,12 +169,12 @@ export function VerdictStack({ rows }: { rows: MixRow[] }) {
                     const d = last ? hbar(x0, y, segW, barH) : `M${x0},${y} h${segW} v${barH} h${-segW} Z`
                     return (
                       <path key={c.family} d={d} fill={FAMILY_COLOR[c.family]} tabIndex={0}
-                        aria-label={`${r.text} — ${c.label} : ${c.n}`}
+                        aria-label={`${r.text} — ${c.label}: ${c.n}`}
                         onMouseMove={(e) => {
                           const box = (e.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect()
                           setTip({ x: e.clientX - box.left, y: e.clientY - box.top, content: (
                             <><div className="tt-title">{r.text}</div>
-                              <div className="tt-row"><span className="tt-key" style={{ background: FAMILY_COLOR[c.family] }} /><b>{c.n}</b><span>{c.label} · {Math.round((c.n / r.total) * 100)} %</span></div></>) })
+                              <div className="tt-row"><span className="tt-key" style={{ background: FAMILY_COLOR[c.family] }} /><b>{c.n}</b><span>{c.label} · {Math.round((c.n / r.total) * 100)}%</span></div></>) })
                         }} />
                     )
                   })}
@@ -190,7 +190,7 @@ export function VerdictStack({ rows }: { rows: MixRow[] }) {
   )
 }
 
-// ---------------------------------------------------------------- Courbe (score, taux) avec réticule
+// ---------------------------------------------------------------- Line (score, rate) with crosshair
 export interface LineSeries { key: string | number; label: string; color: string; points: { x: string; y: number | null }[] }
 
 export function LineChart({ series, yMax = 100, yUnit = '', height = 220, xFmt = (x: string) => x, annotations = [] }: {
@@ -215,7 +215,7 @@ export function LineChart({ series, yMax = 100, yUnit = '', height = 220, xFmt =
     <ChartFrame table={table} legend={series.length > 1 ? series.map((s) => <span key={s.key}><i className="line" style={{ background: s.color }} />{s.label}</span>) : undefined}>
       <div className="chart" ref={ref} onMouseLeave={() => setHover(null)}>
         {width > 0 && xs.length > 0 && (
-          <svg width={width} height={height} role="img" aria-label="Évolution dans le temps"
+          <svg width={width} height={height} role="img" aria-label="Change over time"
             onMouseMove={(e) => {
               const box = e.currentTarget.getBoundingClientRect()
               const rel = e.clientX - box.left - padL
@@ -281,7 +281,7 @@ export function LineChart({ series, yMax = 100, yUnit = '', height = 220, xFmt =
   )
 }
 
-// ---------------------------------------------------------------- Colonnes (dépense / jour) + ligne de budget
+// ---------------------------------------------------------------- Columns (spend per day) + budget line
 export function Columns({ data, refLine, height = 200, fmt, xFmt }: {
   data: { x: string; y: number }[]; refLine?: { y: number; label: string }; height?: number
   fmt: (v: number) => string; xFmt: (x: string) => string
@@ -295,14 +295,14 @@ export function Columns({ data, refLine, height = 200, fmt, xFmt }: {
   const barW = Math.min(24, slot * 0.6)
   const y = (v: number) => padT + plotH - (v / max) * plotH
   const table = (
-    <table className="table"><thead><tr><th>Jour</th><th className="num">Dépense</th></tr></thead>
+    <table className="table"><thead><tr><th>Day</th><th className="num">Spend</th></tr></thead>
       <tbody>{data.map((d) => <tr key={d.x}><td>{xFmt(d.x)}</td><td className="num">{fmt(d.y)}</td></tr>)}</tbody></table>
   )
   return (
-    <ChartFrame table={table} legend={<><span><i style={{ background: 'var(--ink)' }} />Dépense du jour</span>{refLine && <span><i className="line" style={{ background: 'var(--v-blocked)' }} />{refLine.label}</span>}</>}>
+    <ChartFrame table={table} legend={<><span><i style={{ background: 'var(--ink)' }} />Daily spend</span>{refLine && <span><i className="line" style={{ background: 'var(--v-blocked)' }} />{refLine.label}</span>}</>}>
       <div className="chart" ref={ref} onMouseLeave={() => setTip(null)}>
         {width > 0 && (
-          <svg width={width} height={height} role="img" aria-label="Dépense par jour">
+          <svg width={width} height={height} role="img" aria-label="Spend per day">
             {[0, max / 2].map((t) => (
               <g key={t}><line className="grid-line" x1={padL} x2={padL + plotW} y1={y(t)} y2={y(t)} />
                 <text x={padL - 8} y={y(t) + 4} textAnchor="end">{fmt(t)}</text></g>
@@ -313,7 +313,7 @@ export function Columns({ data, refLine, height = 200, fmt, xFmt }: {
               return (
                 <g key={d.x} onMouseMove={(e) => {
                   const box = (e.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect()
-                  setTip({ x: e.clientX - box.left, y: e.clientY - box.top, content: <><div className="tt-title">{xFmt(d.x)}</div><div className="tt-row"><b>{fmt(d.y)}</b><span>dépensés</span></div></> })
+                  setTip({ x: e.clientX - box.left, y: e.clientY - box.top, content: <><div className="tt-title">{xFmt(d.x)}</div><div className="tt-row"><b>{fmt(d.y)}</b><span>spent</span></div></> })
                 }}>
                   <rect className="hit" x={cx - slot / 2} y={padT} width={slot} height={plotH} />
                   <path d={vbar(cx - barW / 2, y(d.y), barW, y(0) - y(d.y))} fill="var(--ink)" />
@@ -335,9 +335,9 @@ export function Columns({ data, refLine, height = 200, fmt, xFmt }: {
   )
 }
 
-// ---------------------------------------------------------------- Matrice (heatmap séquentielle à une teinte)
+// ---------------------------------------------------------------- Matrix (single-hue sequential heatmap)
 const SEQ = ['var(--seq-1)', 'var(--seq-2)', 'var(--seq-3)', 'var(--seq-4)', 'var(--seq-5)', 'var(--seq-6)', 'var(--seq-7)']
-const SEQ_DARK_FROM = 4 // à partir de cet échelon, le texte de la cellule passe en blanc
+const SEQ_DARK_FROM = 4 // from this step on, the cell text turns white
 
 export interface Cell { row: string | number; col: string | number; value: number | null; label: string; detail?: ReactNode; href?: string }
 
@@ -354,7 +354,7 @@ export function HeatMatrix({ rows, cols, cells, max = 100, legend, cellH = 52 }:
       <tbody>{rows.map((r) => <tr key={r.key}><td>{r.text}</td>{cols.map((c) => <td key={c.key} className="num">{find(r.key, c.key)?.label ?? '—'}</td>)}</tr>)}</tbody></table>
   )
   return (
-    <ChartFrame table={table} legend={<span className="row" style={{ gap: 6 }}>{legend} : {SEQ.map((s, i) => <i key={i} style={{ background: s, margin: 0 }} />)} <span>plus foncé = plus élevé</span></span>}>
+    <ChartFrame table={table} legend={<span className="row" style={{ gap: 6 }}>{legend}: {SEQ.map((s, i) => <i key={i} style={{ background: s, margin: 0 }} />)} <span>darker = higher</span></span>}>
       <div className="chart" ref={boxRef} onMouseLeave={() => setTip(null)} style={{ overflowX: 'auto' }}>
         <div style={{ display: 'grid', gridTemplateColumns: `minmax(160px, 220px) repeat(${cols.length}, minmax(96px, 1fr))`, gap: 2 }}>
           <div />
@@ -376,7 +376,7 @@ export function HeatMatrix({ rows, cols, cells, max = 100, legend, cellH = 52 }:
                   },
                 } : {}
                 return cell?.href
-                  ? <Link key={c.key} to={cell.href} style={style} {...events} aria-label={`${r.text}, ${c.label} : ${cell.label}`}>{content}</Link>
+                  ? <Link key={c.key} to={cell.href} style={style} {...events} aria-label={`${r.text}, ${c.label}: ${cell.label}`}>{content}</Link>
                   : <div key={c.key} style={style} {...events}>{content}</div>
               })}
             </div>
@@ -388,7 +388,7 @@ export function HeatMatrix({ rows, cols, cells, max = 100, legend, cellH = 52 }:
   )
 }
 
-// ---------------------------------------------------------------- Barres de comptage (une série, une couleur)
+// ---------------------------------------------------------------- Count bars (one series, one color)
 export interface CountRow { key: string | number; label: ReactNode; text: string; value: number; display: string; color?: string; href?: string }
 
 export function CountBars({ rows, unit }: { rows: CountRow[]; unit: string }) {
@@ -400,7 +400,7 @@ export function CountBars({ rows, unit }: { rows: CountRow[]; unit: string }) {
   const rowH = 34, barH = 16
   const max = Math.max(...rows.map((r) => r.value), 1)
   const table = (
-    <table className="table"><thead><tr><th>Ligne</th><th className="num">{unit}</th></tr></thead>
+    <table className="table"><thead><tr><th>Row</th><th className="num">{unit}</th></tr></thead>
       <tbody>{rows.map((r) => <tr key={r.key}><td>{r.text}</td><td className="num">{r.display}</td></tr>)}</tbody></table>
   )
   return (

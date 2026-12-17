@@ -3,12 +3,12 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
-from .. import launching, serial
+from .. import catalog, launching, serial
 from ..db import get_session, utcnow
 from ..deps import get_or_404, workspace_id
 from ..models import Launch, Run
 
-router = APIRouter(tags=["campagnes"])
+router = APIRouter(tags=["campaigns"])
 
 
 class LaunchIn(BaseModel):
@@ -71,7 +71,7 @@ def cancel(launch_id: int, session=Depends(get_session), ws=Depends(workspace_id
     get_or_404(session, Launch, launch_id, ws)
     for run in session.scalars(select(Run).where(Run.launch_id == launch_id, Run.status.in_(["queued", "running"]))).all():
         if run.status == "queued":
-            run.status, run.verdict_code, run.verdict_label = "canceled", "annule", "Annulé"
+            run.status, run.verdict_code, run.verdict_label = "canceled", "annule", catalog.VERDICTS["annule"]
             run.finished_at = utcnow()
         else:
             run.cancel_requested, run.cancel_requested_at = True, utcnow()

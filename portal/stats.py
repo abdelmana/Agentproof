@@ -1,9 +1,9 @@
-"""Tableaux de bord : agrégats, score « Prêt pour les agents », régressions.
+"""Dashboards: aggregates, agent-readiness score, regressions.
 
-Règles métier :
-- un taux ne compte que les essais valides (pas les erreurs techniques, les « à vérifier », les annulés) ;
-- chaque taux est accompagné de n et d'un intervalle de Wilson à 90 % ;
-- fiabilité : < 3 essais « indicatif », 3-4 « fiable », ≥ 5 « publiable ».
+Business rules:
+- a rate only counts valid runs (no technical errors, no "needs review", no cancelled runs);
+- every rate comes with n and a 90% Wilson interval;
+- reliability: < 3 runs "indicatif" (indicative), 3-4 "fiable" (reliable), >= 5 "publiable" (publishable).
 """
 import math
 from collections import Counter, defaultdict
@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 
-from . import catalog, settings
+from . import catalog, serial, settings
 from .db import utcnow
 from .models import Agent, Issue, Launch, Proof, Run, Site, Task
 
@@ -43,7 +43,7 @@ def grade(score):
 # --- extraction -----------------------------------------------------------------
 def fetch(session, ws, days=30, site_id=None, agent_id=None, task_id=None, exclude_demo=False, trigger=None,
           start_offset_days=0):
-    """Essais terminés de la fenêtre, à plat (dicts)."""
+    """Finished runs of the window, flattened (dicts)."""
     q = (select(Run, Site, Task, Agent, Launch)
          .join(Site, Run.site_id == Site.id).join(Task, Run.task_id == Task.id)
          .join(Agent, Run.agent_id == Agent.id).join(Launch, Run.launch_id == Launch.id)
@@ -87,7 +87,7 @@ def _days(n):
     return timedelta(days=n)
 
 
-# --- agrégats ---------------------------------------------------------------------
+# --- aggregates -------------------------------------------------------------------
 def aggregate(rows):
     valid = [r for r in rows if r["verdict"] in catalog.VALID_VERDICTS]
     ok = [r for r in valid if r["verdict"] == "reussi"]
@@ -153,7 +153,7 @@ def timeseries(session, ws, bucket="day", group_by=None, **filters):
         if bucket == "week":
             local = local.fromordinal(local.toordinal() - local.weekday())
         gkey = r[DIMENSIONS[group_by][0]] if group_by else "tout"
-        labels[gkey] = r[DIMENSIONS[group_by][1]] if group_by else "Tous les essais"
+        labels[gkey] = r[DIMENSIONS[group_by][1]] if group_by else "All runs"
         series[gkey][local.isoformat()].append(r)
     return [{"key": g, "label": labels[g],
              "points": [{"date": d, **{k: v for k, v in aggregate(rs).items()
@@ -188,8 +188,9 @@ def issues(session, ws, **filters):
     found = session.scalars(select(Issue).where(Issue.run_id.in_(run_ids))).all()
     kinds, matrix_cells = {}, defaultdict(lambda: {"occurrences": 0, "runs": set()})
     for issue in found:
-        k = kinds.setdefault(issue.kind_code, {"kind": issue.kind_code, "label": issue.kind_label,
-                                               "severity": issue.severity, "advice": issue.advice,
+        label, advice = serial.issue_text(issue.kind_code, issue.kind_label, issue.advice)
+        k = kinds.setdefault(issue.kind_code, {"kind": issue.kind_code, "label": label,
+                                               "severity": issue.severity, "advice": advice,
                                                "sites": set(), "runs": set(), "occurrences": 0, "examples": []})
         site = by_run[issue.run_id]["site"]
         k["sites"].add(site)
@@ -209,9 +210,9 @@ def issues(session, ws, **filters):
                         for (kc, sid, sname), c in matrix_cells.items()]}
 
 
-# --- score « Prêt pour les agents » -----------------------------------------------------
+# --- agent-readiness score ------------------------------------------------------------------
 def _task_score(rows, issues_by_run, best_steps):
-    """80 × réussite + 10 × efficacité + 10 × (1 − pénalité obstacles), plafonné à 49 si bloquant non résolu."""
+    """80 × success + 10 × efficiency + 10 × (1 − issue penalty), capped at 49 if a blocking issue is unresolved."""
     valid = [r for r in rows if r["verdict"] in catalog.VALID_VERDICTS]
     if not valid:
         return None
@@ -283,8 +284,8 @@ def _launch_scores(rows, issues_by_run, best_steps):
 
 
 def _regression(rows, issues_by_run, best_steps):
-    """Régression : la dernière campagne perd ≥ 15 points face à la médiane des 3 précédentes,
-    ou une fausse réussite apparaît là où il n'y en avait pas."""
+    """Regression: the latest campaign loses >= 15 points against the median of the previous 3,
+    or a false success appears where there was none."""
     hist = _launch_scores(rows, issues_by_run, best_steps)
     if len(hist) < 2:
         return None
@@ -292,11 +293,11 @@ def _regression(rows, issues_by_run, best_steps):
     previous = hist[-4:-1]
     base = median(s for _, s, _ in previous)
     if base - last_score >= 15:
-        return {"type": "score", "message": f"Score {last_score:.0f} contre {base:.0f} (médiane des campagnes précédentes)",
+        return {"type": "score", "message": f"Score {last_score:.0f} vs {base:.0f} (median of the previous campaigns)",
                 "launch_id": last_id}
     if any(r["verdict"] == "fausse_reussite" for r in last_rows) and \
             not any(r["verdict"] == "fausse_reussite" for _, _, rs in previous for r in rs):
-        return {"type": "fausse_reussite", "message": "Nouvelle fausse réussite", "launch_id": last_id}
+        return {"type": "fausse_reussite", "message": "New false success", "launch_id": last_id}
     return None
 
 

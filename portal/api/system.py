@@ -4,7 +4,7 @@ from .. import catalog, importer, settings
 from ..db import get_session
 from ..deps import workspace_id
 
-router = APIRouter(tags=["système"])
+router = APIRouter(tags=["system"])
 
 
 @router.get("/health")
@@ -14,7 +14,7 @@ def health():
 
 @router.get("/catalog")
 def get_catalog():
-    """Vocabulaire partagé avec l'interface : verdicts, niveaux de sécurité, modèles de tâche, préréglages cron."""
+    """Vocabulary shared with the UI: verdicts, safety levels, task templates, cron presets."""
     return {
         "verdicts": catalog.VERDICTS,
         "valid_verdicts": sorted(catalog.VALID_VERDICTS),
@@ -22,14 +22,14 @@ def get_catalog():
         "safety_rules": {k: v["rule"] for k, v in catalog.SAFETY_LEVELS.items()},
         "templates": catalog.TEMPLATES,
         "cron_presets": catalog.CRON_PRESETS,
-        "issue_kinds": {v: k for k, v in catalog.ISSUE_KINDS.items()},
+        "issue_kinds": catalog.ISSUE_KIND_LABELS,
         "timezone": settings.TIMEZONE,
     }
 
 
 @router.get("/settings")
 def get_settings():
-    """Réglages globaux en lecture seule (modifiables dans config.toml)."""
+    """Global settings, read-only (edit them in config.toml)."""
     cfg = settings.cfg()
     return {
         "config_path": str(settings.CONFIG_PATH),

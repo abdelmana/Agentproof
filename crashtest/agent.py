@@ -1,71 +1,84 @@
-"""Agent de navigation : un modèle (n'importe quel fournisseur, voir providers.py) pilote le navigateur avec des outils."""
+"""Browsing agent: a model (any provider, see providers.py) drives the browser through tools."""
 import time
 
 from . import audit, browser
 
-SYSTEM_PROMPT = """Tu es un agent IA qui navigue sur un site web pour accomplir une tâche à la place d'un utilisateur.
-À chaque étape tu reçois l'URL, la liste numérotée des éléments interactifs, le texte visible et parfois une capture d'écran.
-Règles :
-- Utilise exactement un outil par réponse, en désignant les éléments par leur numéro [n].
-- Les numéros changent à chaque observation : utilise toujours ceux de la dernière observation.
-- Si une action échoue, analyse le message d'erreur et essaie autre chose (fermer une fenêtre qui gêne, faire défiler, etc.).
-- Ne résous jamais un CAPTCHA ou une vérification anti-robot : abandonne avec le motif "captcha".
-- N'utilise que les données fournies dans la tâche, n'invente aucune information personnelle.
-- Quand la tâche est entièrement terminée, appelle "terminer"."""
+SYSTEM_PROMPT = """You are an AI agent browsing a website to complete a task on behalf of a user.
+At each step you receive the URL, the numbered list of interactive elements, the visible text and sometimes a screenshot.
+Rules:
+- Use exactly one tool per reply, referring to elements by their number [n].
+- Numbers change with every observation: always use the ones from the latest observation.
+- If an action fails, read the error message and try something else (close a window that is in the way, scroll, etc.).
+- Never solve a CAPTCHA or an anti-bot check: give up with the cause "captcha".
+- Only use the data provided in the task; never make up personal information.
+- When the task is fully completed, call "finish"."""
 
-_REASON = {"type": "string", "description": "Pourquoi tu fais cette action, en une phrase courte."}
-_ELEMENT = {"type": "integer", "description": "Numéro [n] de l'élément dans la dernière observation."}
+_REASON = {"type": "string", "description": "Why you are taking this action, in one short sentence."}
+_ELEMENT = {"type": "integer", "description": "Number [n] of the element in the latest observation."}
 
 
 def _tool(name, description, properties, required):
-    """Outil au format neutre ; chaque fournisseur le traduit dans son propre format."""
+    """Provider-neutral tool; each provider translates it into its own format."""
     return {"name": name, "description": description,
-            "schema": {"type": "object", "properties": {"raison": _REASON, **properties}, "required": ["raison", *required]}}
+            "schema": {"type": "object", "properties": {"reason": _REASON, **properties}, "required": ["reason", *required]}}
 
 
 TOOLS = [
-    _tool("cliquer", "Cliquer sur un élément.", {"element": _ELEMENT}, ["element"]),
-    _tool("saisir", "Remplacer le contenu d'un champ par un texte.", {
+    _tool("click", "Click an element.", {"element": _ELEMENT}, ["element"]),
+    _tool("type", "Replace the content of a field with a text.", {
         "element": _ELEMENT,
-        "texte": {"type": "string"},
-        "valider": {"type": "boolean", "description": "Appuyer sur Entrée après la saisie."},
-    }, ["element", "texte"]),
-    _tool("choisir_option", "Choisir une option dans une liste déroulante <select>.",
+        "text": {"type": "string"},
+        "submit": {"type": "boolean", "description": "Press Enter after typing."},
+    }, ["element", "text"]),
+    _tool("select_option", "Pick an option in a <select> drop-down list.",
           {"element": _ELEMENT, "option": {"type": "string"}}, ["element", "option"]),
-    _tool("defiler", "Faire défiler la page.", {"direction": {"type": "string", "enum": ["bas", "haut"]}}, ["direction"]),
-    _tool("attendre", "Attendre que la page change.", {"secondes": {"type": "number"}}, []),
-    _tool("page_precedente", "Revenir à la page précédente.", {}, []),
-    _tool("terminer", "La tâche est entièrement accomplie.", {"resume": {"type": "string"}}, ["resume"]),
-    _tool("abandonner", "Impossible d'accomplir la tâche.", {
-        "motif": {"type": "string", "enum": ["captcha", "element_introuvable", "page_bloquee", "information_manquante", "autre"]},
+    _tool("scroll", "Scroll the page.", {"direction": {"type": "string", "enum": ["down", "up"]}}, ["direction"]),
+    _tool("wait", "Wait for the page to change.", {"seconds": {"type": "number"}}, []),
+    _tool("go_back", "Go back to the previous page.", {}, []),
+    _tool("finish", "The task is fully completed.", {"summary": {"type": "string"}}, ["summary"]),
+    _tool("give_up", "The task cannot be completed.", {
+        "cause": {"type": "string", "enum": ["captcha", "element_not_found", "page_blocked", "missing_information", "other"]},
         "details": {"type": "string"},
-    }, ["motif", "details"]),
+    }, ["cause", "details"]),
 ]
-TERMINAL = {"terminer", "abandonner"}
+# Terminal tools -> internal outcome "fin" code. The legacy French names are still accepted.
+TERMINAL = {"finish": "terminer", "give_up": "abandonner", "terminer": "terminer", "abandonner": "abandonner"}
+# give_up cause -> internal outcome motif code (legacy French motifs map to themselves).
+CAUSES = {"captcha": "captcha", "element_not_found": "element_introuvable", "page_blocked": "page_bloquee",
+          "missing_information": "information_manquante", "other": "autre",
+          "element_introuvable": "element_introuvable", "page_bloquee": "page_bloquee",
+          "information_manquante": "information_manquante", "autre": "autre"}
 
 
 class Cancelled(Exception):
-    """Essai interrompu à la demande de l'utilisateur."""
+    """Run interrupted at the user's request."""
 
 
 def _compact_history(messages):
-    """Retire les anciennes captures et résume les anciennes observations pour limiter le coût."""
+    """Drops old screenshots and shortens old observations to keep the cost down."""
     for msg in messages:
         if msg["role"] != "user":
             continue
         for i, block in enumerate(msg["content"]):
             if "image" in block:
-                msg["content"][i] = {"text": "[capture précédente omise]"}
-            elif "text" in block and block["text"].startswith("=== OBSERVATION ==="):
+                msg["content"][i] = {"text": "[previous screenshot omitted]"}
+            elif "text" in block and block["text"].startswith(browser.OBSERVATION_MARK):
                 url_line = block["text"].splitlines()[1]
-                msg["content"][i] = {"text": f"=== OBSERVATION (ancienne) === {url_line}"}
+                msg["content"][i] = {"text": f"=== OBSERVATION (old) === {url_line}"}
+
+
+def terminal_outcome(name, args):
+    """Internal outcome of a terminal tool call (finish / give_up, or their legacy French names)."""
+    cause = str(args.get("cause") or args.get("motif") or "")
+    return {"fin": TERMINAL[name], "motif": CAUSES.get(cause, "autre") if cause else "",
+            "details": args.get("details") or args.get("summary") or args.get("resume", "")}
 
 
 def run_task(provider, agent_cfg, run_cfg, report_cfg, page, task, run_dir, log=print, on_step=None, should_stop=None):
-    """Fait réaliser une tâche par l'agent. Renvoie le résultat brut de l'essai.
+    """Has the agent carry out a task. Returns the raw result of the run.
 
-    on_step(step, usage) est appelé après chaque étape (suivi en direct) ; should_stop() permet d'annuler.
-    Chaque étape porte "t" : son début en secondes depuis l'ouverture de la page (= position dans la vidéo).
+    on_step(step, usage) is called after each step (live tracking); should_stop() allows cancelling.
+    Each step carries "t": its start in seconds since the page was opened (= position in the video).
     """
     def record(step):
         step["t"] = t_step
@@ -94,7 +107,7 @@ def run_task(provider, agent_cfg, run_cfg, report_cfg, page, task, run_dir, log=
 
         content = list(pending)
         if n == 1:
-            content.append({"text": f"TÂCHE :\n{task['instruction']}"})
+            content.append({"text": f"TASK:\n{task['instruction']}"})
         content.append({"text": browser.format_observation(obs)})
         if agent_cfg["screenshot"]:
             content.append({"image": {"format": "jpeg", "source": {"bytes": obs["screenshot"]}}})
@@ -111,30 +124,30 @@ def run_task(provider, agent_cfg, run_cfg, report_cfg, page, task, run_dir, log=
         tool_uses = result.tool_calls
         if not tool_uses and result.stop == "refusal":
             outcome = {"fin": "abandonner", "motif": "autre",
-                       "details": "Le modèle a refusé de poursuivre (refus de sécurité du fournisseur)."}
-            record({"n": n, "url": obs["url"], "action": "abandonner", "params": {"motif": "autre"}, "raison": "",
+                       "details": "The model refused to continue (provider safety refusal)."}
+            record({"n": n, "url": obs["url"], "action": "give_up", "params": {"cause": "other"}, "raison": "",
                     "resultat": outcome["details"], "erreur": True, "capture": shot_name,
                     "duree": round(time.time() - t0, 1)})
             break
         if not tool_uses:
-            pending = [{"text": "Réponds en utilisant exactement un outil."}]
-            record({"n": n, "url": obs["url"], "action": "(aucune)", "params": {}, "raison": "",
-                    "resultat": "Le modèle n'a pas choisi d'outil.", "erreur": True, "capture": shot_name,
+            pending = [{"text": "Reply using exactly one tool."}]
+            record({"n": n, "url": obs["url"], "action": "(none)", "params": {}, "raison": "",
+                    "resultat": "The model did not pick a tool.", "erreur": True, "capture": shot_name,
                     "duree": round(time.time() - t0, 1)})
             continue
 
         call = tool_uses[0]
         args = dict(call.input)
-        reason = args.pop("raison", "")
+        reason = str(args.pop("reason", "") or args.pop("raison", "") or "")
+        args.pop("raison", None)
         step = {"n": n, "url": obs["url"], "action": call.name, "params": args, "raison": reason,
                 "capture": shot_name}
 
         if call.name in TERMINAL:
-            outcome = {"fin": call.name, "motif": args.get("motif", ""),
-                       "details": args.get("details") or args.get("resume", "")}
+            outcome = terminal_outcome(call.name, args)
             step.update(resultat=outcome["details"], erreur=False, duree=round(time.time() - t0, 1))
             record(step)
-            log(f"    étape {n:2d} : {call.name} — {outcome['details'][:90]}")
+            log(f"    step {n:2d}: {call.name} — {outcome['details'][:90]}")
             break
 
         outcome_text, error = browser.execute(page, call.name, args, run_cfg["action_timeout_ms"],
@@ -142,12 +155,12 @@ def run_task(provider, agent_cfg, run_cfg, report_cfg, page, task, run_dir, log=
         step.update(resultat=outcome_text, erreur=error, duree=round(time.time() - t0, 1))
         record(step)
         target = f" [{args['element']}]" if "element" in args else ""
-        log(f"    étape {n:2d} : {call.name}{target} — {reason[:80]}{'  ⚠ ' + outcome_text[:80] if error else ''}")
+        log(f"    step {n:2d}: {call.name}{target} — {reason[:80]}{'  ⚠ ' + outcome_text[:80] if error else ''}")
 
         pending = [{"toolResult": {"toolUseId": call.id, "content": [{"text": outcome_text}],
                                    "status": "error" if error else "success"}}]
         pending += [{"toolResult": {"toolUseId": extra.id,
-                                    "content": [{"text": "Ignoré : une seule action par tour."}],
+                                    "content": [{"text": "Ignored: only one action per turn."}],
                                     "status": "error"}} for extra in tool_uses[1:]]
 
     final_shot = "final.jpg"

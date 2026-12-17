@@ -46,7 +46,7 @@ function ScheduleForm({ initial, siteId, onDone }: { initial?: Schedule; siteId?
 
   const save = useMutation({
     mutationFn: () => {
-      const body = { name: name || preview?.description || 'Planification', cron, task_ids: taskIds, agent_ids: agentIds, runs_per_pair: runs }
+      const body = { name: name || preview?.description || 'Schedule', cron, task_ids: taskIds, agent_ids: agentIds, runs_per_pair: runs }
       return initial ? patch(`/schedules/${initial.id}`, body) : post('/schedules', body)
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['schedules'] }); onDone() },
@@ -60,35 +60,35 @@ function ScheduleForm({ initial, siteId, onDone }: { initial?: Schedule; siteId?
 
   return (
     <>
-      <div className="field"><label htmlFor="p-name">Nom</label>
-        <input id="p-name" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={preview?.description ?? 'Ex. Contrôle quotidien'} /></div>
+      <div className="field"><label htmlFor="p-name">Name</label>
+        <input id="p-name" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={preview?.description ?? 'e.g. Daily check'} /></div>
 
       <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend className="label" style={{ marginBottom: 6 }}>Rythme</legend>
+        <legend className="label" style={{ marginBottom: 6 }}>Frequency</legend>
         <div className="choice-list">
           {catalog.data?.cron_presets.map((p) => (
             <label key={p.cron} className="choice"><input type="radio" name="cron" checked={!custom && cron === p.cron} onChange={() => { setCustom(false); setCron(p.cron) }} />
               <span><b>{p.label}</b></span><code className="muted">{p.cron}</code></label>
           ))}
           <label className="choice"><input type="radio" name="cron" checked={custom} onChange={() => setCustom(true)} />
-            <span><b>Personnalisé</b><span className="muted" style={{ display: 'block', fontSize: 'var(--fs-xs)' }}>minute heure jour mois jour-de-semaine</span></span><span /></label>
+            <span><b>Custom</b><span className="muted" style={{ display: 'block', fontSize: 'var(--fs-xs)' }}>minute hour day month day-of-week</span></span><span /></label>
         </div>
         {custom && (
           <div className={`field ${preview && !preview.valid ? 'error' : ''}`} style={{ marginTop: 'var(--s3)' }}>
-            <input className="input mono" aria-label="Expression cron" value={cron} onChange={(e) => setCron(e.target.value)} />
+            <input className="input mono" aria-label="Cron expression" value={cron} onChange={(e) => setCron(e.target.value)} />
             {preview && !preview.valid && <span className="err">{preview.error}</span>}
           </div>
         )}
         {preview?.valid && (
           <div style={{ marginTop: 'var(--s3)', fontSize: 'var(--fs-sm)' }}>
-            <p><b>{preview.description}</b> <span className="muted">· fuseau Europe/Paris</span></p>
+            <p><b>{preview.description}</b> <span className="muted">· Europe/Paris time zone</span></p>
             <ol style={{ margin: 'var(--s2) 0 0', paddingLeft: 18 }} className="soft">{preview.next?.map((n) => <li key={n}>{capitalize(fmtFull(n))}</li>)}</ol>
           </div>
         )}
       </fieldset>
 
       <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend className="label" style={{ marginBottom: 6 }}>Tâches</legend>
+        <legend className="label" style={{ marginBottom: 6 }}>Tasks</legend>
         {bySite.map(([site, list]) => (
           <div key={site} style={{ marginBottom: 'var(--s3)' }}>
             <div className="muted" style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, marginBottom: 4 }}>{site}</div>
@@ -106,20 +106,20 @@ function ScheduleForm({ initial, siteId, onDone }: { initial?: Schedule; siteId?
             <AgentPlate agent={a} /><span /></label>))}</div>
       </fieldset>
 
-      <div className="field"><span className="label" id="p-runs">Essais par agent à chaque passage</span>
+      <div className="field"><span className="label" id="p-runs">Runs per agent on each pass</span>
         <div className="segmented" role="group" aria-labelledby="p-runs">{[1, 3, 5].map((n) => <button key={n} type="button" aria-pressed={runs === n} onClick={() => setRuns(n)}>{n}</button>)}</div></div>
 
       {preview?.monthly && (
         <div style={{ borderTop: '2px solid var(--rule)', paddingTop: 'var(--s3)' }}>
-          <div className="row" style={{ alignItems: 'baseline' }}><span className="label">Coût mensuel estimé</span><span className="spacer" />
+          <div className="row" style={{ alignItems: 'baseline' }}><span className="label">Estimated monthly cost</span><span className="spacer" />
             <span style={{ fontSize: 'var(--fs-2xl)', fontWeight: 650, fontStretch: '78%' }}>≈ {fmtUsd(preview.monthly.monthly_cost)}</span></div>
-          <p className="muted" style={{ fontSize: 'var(--fs-xs)' }}>{preview.monthly.fires_per_month} passages × {preview.monthly.runs_per_fire} essais ≈ {preview.monthly.monthly_runs} essais / 30 jours · {fmtUsd(preview.monthly.cost_per_fire)} par passage</p>
+          <p className="muted" style={{ fontSize: 'var(--fs-xs)' }}>{preview.monthly.fires_per_month} passes × {preview.monthly.runs_per_fire} runs ≈ {preview.monthly.monthly_runs} runs / 30 days · {fmtUsd(preview.monthly.cost_per_fire)} per pass</p>
         </div>
       )}
-      <Note>Garde-fous : un passage est ignoré si le précédent n'est pas terminé ou si le budget du jour est atteint ; la planification se met en pause après 3 erreurs techniques ou 3 CAPTCHA de suite sur un site tiers.</Note>
+      <Note>Safeguards: a pass is skipped if the previous one has not finished or if the daily budget is reached; the schedule pauses after 3 technical errors or 3 CAPTCHAs in a row on a third-party site.</Note>
       <ErrorNote error={save.error} />
       <button className="btn primary" style={{ justifyContent: 'center', height: 44 }} disabled={!taskIds.length || !agentIds.length || (preview ? !preview.valid : true) || save.isPending} onClick={() => save.mutate()}>
-        {initial ? 'Enregistrer' : 'Créer la planification'}
+        {initial ? 'Save' : 'Create schedule'}
       </button>
     </>
   )
@@ -131,7 +131,7 @@ export default function Schedules() {
   const [editing, setEditing] = useState<Schedule | null>(null)
   const qc = useQueryClient()
   const navigate = useNavigate()
-  const creating = params.get('nouvelle') === '1'
+  const creating = params.get('new') === '1'
   const siteId = params.get('site') ? Number(params.get('site')) : undefined
   const refresh = () => qc.invalidateQueries({ queryKey: ['schedules'] })
   const toggle = useMutation({ mutationFn: (id: number) => post(`/schedules/${id}/toggle`), onSuccess: refresh })
@@ -140,36 +140,36 @@ export default function Schedules() {
 
   return (
     <>
-      <PageHead title="Planifications" sub="Rejouez des tâches à intervalle régulier pour détecter les régressions. Les heures sont celles de Paris."
-        actions={<button className="btn primary" onClick={() => setParams({ nouvelle: '1' })}><Plus aria-hidden /> Nouvelle planification</button>} />
+      <PageHead title="Schedules" sub="Replay tasks at regular intervals to catch regressions. Times are Paris time."
+        actions={<button className="btn primary" onClick={() => setParams({ new: '1' })}><Plus aria-hidden /> New schedule</button>} />
       <ErrorNote error={runNow.error} />
       {runNow.data && !runNow.data.launch_id && <div style={{ marginBottom: 'var(--s3)' }}><Note kind="warn">{runNow.data.status}</Note></div>}
       {schedules.isLoading ? <Loading /> : !schedules.data?.length ? (
-        <Empty title="Aucune planification" action={<button className="btn primary" onClick={() => setParams({ nouvelle: '1' })}>Planifier des tâches</button>}>Exemple : chaque nuit à 3 h, rejouer le tunnel d'achat avec deux agents.</Empty>
+        <Empty title="No schedules" action={<button className="btn primary" onClick={() => setParams({ new: '1' })}>Schedule tasks</button>}>Example: every night at 3 AM, replay the checkout flow with two agents.</Empty>
       ) : (
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>Planification</th><th>Rythme</th><th>Contenu</th><th>Prochain passage</th><th>Dernier passage</th><th className="num">Coût / mois</th><th /></tr></thead>
+            <thead><tr><th>Schedule</th><th>Frequency</th><th>Contents</th><th>Next pass</th><th>Last pass</th><th className="num">Cost / month</th><th /></tr></thead>
             <tbody>{schedules.data.map((s) => (
               <tr key={s.id} style={{ opacity: s.enabled ? 1 : 0.6 }}>
-                <td><b>{s.name}</b>{s.paused_reason && <div style={{ marginTop: 4 }}><span className="tag alert">en pause</span> <span className="muted" style={{ fontSize: 'var(--fs-xs)' }}>{s.paused_reason}</span></div>}</td>
+                <td><b>{s.name}</b>{s.paused_reason && <div style={{ marginTop: 4 }}><span className="tag alert">paused</span> <span className="muted" style={{ fontSize: 'var(--fs-xs)' }}>{s.paused_reason}</span></div>}</td>
                 <td>{s.description}<div className="mono muted" style={{ fontSize: 11 }}>{s.cron}</div></td>
                 <td style={{ fontSize: 'var(--fs-xs)' }}>{s.tasks?.map((t) => `${t.site} · ${t.name}`).join(', ')}<div className="muted">{s.agents?.map((a) => a.name).join(', ')} · ×{s.runs_per_pair}</div></td>
-                <td>{s.enabled && !s.paused_reason ? fmtDateTime(s.next_run_at) : <span className="muted">désactivée</span>}</td>
-                <td className="muted" style={{ fontSize: 'var(--fs-xs)' }}>{s.last_fired_at ? `${fmtAgo(s.last_fired_at)} · ${s.last_fire_status}` : 'jamais'}</td>
+                <td>{s.enabled && !s.paused_reason ? fmtDateTime(s.next_run_at) : <span className="muted">disabled</span>}</td>
+                <td className="muted" style={{ fontSize: 'var(--fs-xs)' }}>{s.last_fired_at ? `${fmtAgo(s.last_fired_at)} · ${s.last_fire_status}` : 'never'}</td>
                 <td className="num">{s.monthly ? fmtUsd(s.monthly.monthly_cost) : '—'}</td>
                 <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
-                  <label className="check" style={{ display: 'inline-flex', marginRight: 8 }}><input type="checkbox" checked={s.enabled} onChange={() => toggle.mutate(s.id)} /> active</label>
-                  <button className="icon-btn" title="Lancer maintenant" onClick={() => runNow.mutate(s.id)}><Play aria-hidden /><span className="visually-hidden">Lancer maintenant</span></button>
-                  <button className="icon-btn" title="Modifier" onClick={() => setEditing(s)}><Pencil aria-hidden /><span className="visually-hidden">Modifier</span></button>
-                  <button className="icon-btn" title="Supprimer" onClick={() => { if (confirm(`Supprimer « ${s.name} » ?`)) remove.mutate(s.id) }}><Trash2 aria-hidden /><span className="visually-hidden">Supprimer</span></button>
+                  <label className="check" style={{ display: 'inline-flex', marginRight: 8 }}><input type="checkbox" checked={s.enabled} onChange={() => toggle.mutate(s.id)} /> enabled</label>
+                  <button className="icon-btn" title="Run now" onClick={() => runNow.mutate(s.id)}><Play aria-hidden /><span className="visually-hidden">Run now</span></button>
+                  <button className="icon-btn" title="Edit" onClick={() => setEditing(s)}><Pencil aria-hidden /><span className="visually-hidden">Edit</span></button>
+                  <button className="icon-btn" title="Delete" onClick={() => { if (confirm(`Delete “${s.name}”?`)) remove.mutate(s.id) }}><Trash2 aria-hidden /><span className="visually-hidden">Delete</span></button>
                 </td>
               </tr>))}
             </tbody>
           </table>
         </div>
       )}
-      <Drawer open={creating || editing !== null} onClose={() => { setEditing(null); setParams({}) }} title={editing ? 'Modifier la planification' : 'Nouvelle planification'}>
+      <Drawer open={creating || editing !== null} onClose={() => { setEditing(null); setParams({}) }} title={editing ? 'Edit schedule' : 'New schedule'}>
         {(creating || editing) && <ScheduleForm key={editing?.id ?? 'new'} initial={editing ?? undefined} siteId={siteId} onDone={() => { setEditing(null); setParams({}) }} />}
       </Drawer>
     </>

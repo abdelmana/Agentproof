@@ -23,36 +23,36 @@ function AddSite({ onDone }: { onDone: (s: Site) => void }) {
   return (
     <>
       <div className="field">
-        <label htmlFor="s-url">Adresse du site</label>
+        <label htmlFor="s-url">Site address</label>
         <div className="row" style={{ flexWrap: 'nowrap' }}>
-          <input id="s-url" className="input mono" placeholder="https://www.exemple.fr" value={url} autoFocus
+          <input id="s-url" className="input mono" placeholder="https://www.example.com" value={url} autoFocus
             onChange={(e) => setUrl(e.target.value)} onBlur={() => url && check.mutate()} onKeyDown={(e) => { if (e.key === 'Enter') check.mutate() }} />
-          <button className="btn" onClick={() => check.mutate()} disabled={!url || check.isPending}>{check.isPending ? 'Vérification…' : 'Vérifier'}</button>
+          <button className="btn" onClick={() => check.mutate()} disabled={!url || check.isPending}>{check.isPending ? 'Checking…' : 'Check'}</button>
         </div>
         {c && (c.ok
-          ? <span className="hint" style={{ color: '#0e6b2b', fontWeight: 600 }}>Le site répond (HTTP {c.status}){c.final_url && c.final_url !== c.url ? ` · redirigé vers ${c.final_url}` : ''}.</span>
-          : <span className="err">{c.error ?? `Le site répond avec une erreur HTTP ${c.status}.`}</span>)}
+          ? <span className="hint" style={{ color: '#0e6b2b', fontWeight: 600 }}>The site responds (HTTP {c.status}){c.final_url && c.final_url !== c.url ? ` · redirected to ${c.final_url}` : ''}.</span>
+          : <span className="err">{c.error ?? `The site responds with HTTP error ${c.status}.`}</span>)}
       </div>
       <div className="field">
-        <label htmlFor="s-name">Nom affiché</label>
-        <input id="s-name" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Rempli depuis le titre de la page" />
+        <label htmlFor="s-name">Display name</label>
+        <input id="s-name" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Filled in from the page title" />
       </div>
       <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend className="label" style={{ marginBottom: 6 }}>Relation avec ce site</legend>
+        <legend className="label" style={{ marginBottom: 6 }}>Relationship with this site</legend>
         <div className="choice-list">
           <label className="choice"><input type="radio" name="own" checked={ownership === 'tiers'} onChange={() => setOwnership('tiers')} />
-            <span><b>Site tiers</b><br /><span className="muted" style={{ fontSize: 'var(--fs-xs)' }}>Tâches en lecture seule par défaut, cadence limitée, robots.txt respecté.</span></span><span /></label>
+            <span><b>Third-party site</b><br /><span className="muted" style={{ fontSize: 'var(--fs-xs)' }}>Read-only tasks by default, rate limited, robots.txt respected.</span></span><span /></label>
           <label className="choice"><input type="radio" name="own" checked={ownership === 'proprietaire'} onChange={() => setOwnership('proprietaire')} />
-            <span><b>Mon site ou celui d'un client qui a donné son accord</b><br /><span className="muted" style={{ fontSize: 'var(--fs-xs)' }}>Autorise les tâches transactionnelles (création de compte, commande de test).</span></span><span /></label>
+            <span><b>My site, or a client's site with their consent</b><br /><span className="muted" style={{ fontSize: 'var(--fs-xs)' }}>Allows transactional tasks (account creation, test order).</span></span><span /></label>
         </div>
       </fieldset>
       <div className="field">
         <label htmlFor="s-notes">Notes</label>
-        <textarea id="s-notes" className="textarea" style={{ minHeight: 64 }} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Contact, environnement (préproduction…), restrictions" />
+        <textarea id="s-notes" className="textarea" style={{ minHeight: 64 }} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Contact, environment (staging…), restrictions" />
       </div>
       <ErrorNote error={create.error} />
       <button className="btn primary" style={{ justifyContent: 'center', height: 44 }} disabled={!url || create.isPending} onClick={() => create.mutate()}>
-        Ajouter le site et créer sa première tâche
+        Add the site and create its first task
       </button>
     </>
   )
@@ -63,28 +63,28 @@ export default function Sites() {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const qc = useQueryClient()
-  const adding = params.get('ajouter') === '1'
+  const adding = params.get('add') === '1'
 
   return (
     <>
-      <PageHead title="Sites" sub="Le score « Prêt pour les agents » combine le taux de réussite (80 %), l'efficacité des parcours (10 %) et les obstacles relevés (10 %). Un obstacle bloquant non résolu plafonne le score à 49."
-        actions={<button className="btn primary" onClick={() => setParams({ ajouter: '1' })}><Plus aria-hidden /> Ajouter un site</button>} />
+      <PageHead title="Sites" sub="The agent-readiness score combines the success rate (80%), path efficiency (10%) and the issues found (10%). An unresolved blocking issue caps the score at 49."
+        actions={<button className="btn primary" onClick={() => setParams({ add: '1' })}><Plus aria-hidden /> Add a site</button>} />
       <ErrorNote error={sites.error} />
       {sites.isLoading ? <Loading /> : !sites.data?.length ? (
-        <Empty title="Aucun site" action={<button className="btn primary" onClick={() => setParams({ ajouter: '1' })}>Ajouter un site</button>}>Ajoutez l'adresse d'un site pour définir les tâches que les agents devront y accomplir.</Empty>
+        <Empty title="No sites" action={<button className="btn primary" onClick={() => setParams({ add: '1' })}>Add a site</button>}>Add a site's address to define the tasks the agents will have to accomplish there.</Empty>
       ) : (
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>Site</th><th>Score</th><th className="num">Réussite</th><th>Fiabilité</th><th className="num">Tâches</th><th>Signal</th><th>Dernier essai</th></tr></thead>
+            <thead><tr><th>Site</th><th>Score</th><th className="num">Success</th><th>Reliability</th><th className="num">Tasks</th><th>Signal</th><th>Latest run</th></tr></thead>
             <tbody>
               {sites.data.map((s) => (
                 <tr key={s.id} className="link-row" tabIndex={0} onClick={() => navigate(`/sites/${s.id}`)} onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/sites/${s.id}`) }}>
-                  <td><b>{s.name}</b>{s.kind === 'demo' ? <div className="muted" style={{ fontSize: 'var(--fs-xs)' }}>Boutique démo locale</div> : <div className="url">{s.base_url}</div>}</td>
-                  <td><Grade grade={s.grade} score={typeof s.score === 'number' ? s.score : null} />{s.provisional && <span className="tag warn" style={{ marginLeft: 6 }}>provisoire</span>}</td>
+                  <td><b>{s.name}</b>{s.kind === 'demo' ? <div className="muted" style={{ fontSize: 'var(--fs-xs)' }}>Local demo shop</div> : <div className="url">{s.base_url}</div>}</td>
+                  <td><Grade grade={s.grade} score={typeof s.score === 'number' ? s.score : null} />{s.provisional && <span className="tag warn" style={{ marginLeft: 6 }}>provisional</span>}</td>
                   <td className="num">{fmtPct(s.rate)}</td>
-                  <td>{s.runs ? <Reliability value={s.reliability} n={s.runs} /> : <span className="muted">aucun essai</span>}</td>
+                  <td>{s.runs ? <Reliability value={s.reliability} n={s.runs} /> : <span className="muted">no runs</span>}</td>
                   <td className="num">{typeof s.tasks === 'number' ? s.tasks : s.tasks?.length}</td>
-                  <td>{s.regressions ? <span className="tag alert">{s.regressions} régression{s.regressions > 1 ? 's' : ''}</span> : s.ownership === 'tiers' && s.kind !== 'demo' ? <span className="tag">tiers</span> : null}</td>
+                  <td>{s.regressions ? <span className="tag alert">{s.regressions} regression{s.regressions === 1 ? '' : 's'}</span> : s.ownership === 'tiers' && s.kind !== 'demo' ? <span className="tag">third-party</span> : null}</td>
                   <td className="muted">{fmtAgo(s.last_run_at)}</td>
                 </tr>
               ))}
@@ -93,10 +93,10 @@ export default function Sites() {
         </div>
       )}
       {sites.data?.some((s) => s.kind === 'demo') && (
-        <div style={{ marginTop: 'var(--s5)' }}><Note>La boutique démo existe en deux versions, piégée et corrigée : <Link to="/avant-apres">comparez-les en avant / après</Link>.</Note></div>
+        <div style={{ marginTop: 'var(--s5)' }}><Note>The demo shop comes in two versions, trapped and fixed: <Link to="/before-after">compare them in before / after</Link>.</Note></div>
       )}
-      <Drawer open={adding} onClose={() => setParams({})} title="Ajouter un site">
-        {adding && <AddSite onDone={(s) => { qc.invalidateQueries({ queryKey: ['sites'] }); navigate(`/taches/nouvelle?site=${s.id}`) }} />}
+      <Drawer open={adding} onClose={() => setParams({})} title="Add a site">
+        {adding && <AddSite onDone={(s) => { qc.invalidateQueries({ queryKey: ['sites'] }); navigate(`/tasks/new?site=${s.id}`) }} />}
       </Drawer>
     </>
   )

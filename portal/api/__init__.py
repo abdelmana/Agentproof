@@ -1,4 +1,4 @@
-"""Routes REST du portail (préfixe /api)."""
+"""Portal REST routes (/api prefix)."""
 from fastapi import APIRouter
 
 from . import agents, launches, runs, schedules, sites, stats, system, tasks

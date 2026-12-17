@@ -1,6 +1,6 @@
-"""Un essai complet (tâche × agent) : navigation, jugement, pièces surlignées, bandeau final, vidéo.
+"""One complete run (task × agent): browsing, judging, highlighted exhibits, end card, video.
 
-Partagé par la ligne de commande (run.py) et le portail (portal/worker.py).
+Shared by the command line (run.py) and the portal (portal/worker.py).
 """
 from pathlib import Path
 
@@ -8,9 +8,9 @@ from . import agent, browser, judge, providers, report
 
 
 def judge_run(cfg, task, entry, run_dir, page=None, log=print):
-    """Fixe le verdict final : le juge IA s'il est actif, sinon les critères fixes de la tâche.
+    """Sets the final verdict: the AI judge if enabled, otherwise the task's fixed criteria.
 
-    Si la page est encore ouverte, chaque preuve trouvée sur la page finale est capturée surlignée.
+    If the page is still open, each proof found on the final page is captured highlighted.
     """
     criteria_ok = entry["success"]
     entry["criteres_ok"] = criteria_ok
@@ -20,14 +20,14 @@ def judge_run(cfg, task, entry, run_dir, page=None, log=print):
             judge_provider = providers.get(cfg, cfg["judge"]["provider"])
             entry["judge"] = judge.evaluate(judge_provider, cfg["judge"], task, entry, shot.read_bytes() if shot.exists() else None)
         except Exception as exc:
-            log(f"    ✖ juge indisponible : {type(exc).__name__} : {str(exc)[:150]}")
+            log(f"    ✖ judge unavailable: {type(exc).__name__}: {str(exc)[:150]}")
     if entry.get("judge"):
         entry["success"] = entry["judge"]["verdict"] == "reussi"
         entry["verdict_par"] = "juge"
         entry["desaccord"] = criteria_ok is not None and criteria_ok != entry["success"]
         if page is not None:
             for i, proof in enumerate(entry["judge"]["preuves"], start=1):
-                if proof["verifiee"] and proof["trouvee_dans"] == "FINALE":
+                if proof["verifiee"] and proof["trouvee_dans"] == judge.FINAL_ID:
                     name = f"piece-{i}.jpg"
                     if browser.capture_proof(page, proof["citation"], run_dir / name, cfg["report"]["screenshot_quality"]):
                         proof["capture"] = name
@@ -38,13 +38,13 @@ def judge_run(cfg, task, entry, run_dir, page=None, log=print):
 
 
 def execute_run(cfg, pw_browser, task, agent_cfg, run_dir, *, on_step=None, should_stop=None, log=print):
-    """Exécute un essai dans un contexte de navigateur neuf. Renvoie le résultat complet (dict)."""
+    """Runs one attempt in a fresh browser context. Returns the full result (dict)."""
     run_cfg, report_cfg = cfg["run"], cfg["report"]
     run_dir = Path(run_dir)
     run_dir.mkdir(parents=True, exist_ok=True)
     viewport = {"width": run_cfg["viewport_width"], "height": run_cfg["viewport_height"]}
     video_opts = {"record_video_dir": str(run_dir), "record_video_size": viewport} if report_cfg["record_video"] else {}
-    context = pw_browser.new_context(viewport=viewport, locale="fr-FR", **video_opts)
+    context = pw_browser.new_context(viewport=viewport, locale="en-US", **video_opts)
     page = context.new_page()
 
     entry = {}
@@ -53,11 +53,11 @@ def execute_run(cfg, pw_browser, task, agent_cfg, run_dir, *, on_step=None, shou
         entry.update(agent.run_task(provider, agent_cfg, run_cfg, report_cfg, page, task, run_dir,
                                     log=log, on_step=on_step, should_stop=should_stop))
     except agent.Cancelled:
-        entry.update(_empty(page), cancelled=True, error="Essai annulé à la demande de l'utilisateur.")
-        log("    ■ essai annulé")
+        entry.update(_empty(page), cancelled=True, error="Run cancelled at the user's request.")
+        log("    ■ run cancelled")
     except Exception as exc:
-        entry.update(_empty(page), error=f"{type(exc).__name__} : {exc}")
-        log(f"    ✖ erreur : {entry['error'][:200]}")
+        entry.update(_empty(page), error=f"{type(exc).__name__}: {exc}")
+        log(f"    ✖ error: {entry['error'][:200]}")
 
     if not entry.get("cancelled"):
         judge_run(cfg, task, entry, run_dir, page=page, log=log)

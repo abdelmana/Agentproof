@@ -7,7 +7,7 @@ from ..db import get_session, utcnow
 from ..deps import get_or_404, workspace_id
 from ..models import Agent, Site, Task
 
-router = APIRouter(tags=["tâches"])
+router = APIRouter(tags=["tasks"])
 SAFETY = "^(lecture_seule|jusqu_au_seuil|transactionnel)$"
 
 
@@ -54,13 +54,13 @@ class TaskPatch(BaseModel):
 
 def _check(session, task, ws):
     if task.template not in catalog.TEMPLATE_IDS:
-        raise HTTPException(422, "Modèle de tâche inconnu.")
+        raise HTTPException(422, "Unknown task template.")
     valid = {a for (a,) in session.execute(select(Agent.id).where(Agent.workspace_id == ws,
                                                                     Agent.archived_at.is_(None))).all()}
     task.agent_ids = [a for a in task.agent_ids or [] if a in valid]
     task.success_text_contains = [t.strip() for t in task.success_text_contains or [] if t.strip()]
     if task.site.kind != "demo" and "{demo_url}" in task.start_url:
-        raise HTTPException(422, "{demo_url} n'est utilisable que sur la boutique démo.")
+        raise HTTPException(422, "{demo_url} can only be used on the demo shop.")
 
 
 def _out(task):
@@ -106,7 +106,7 @@ def duplicate_task(task_id: int, session=Depends(get_session), ws=Depends(worksp
     src = get_or_404(session, Task, task_id, ws)
     fields = {c.name: getattr(src, c.name) for c in Task.__table__.columns
               if c.name not in ("id", "created_at", "updated_at", "archived_at")}
-    copy = Task(**{**fields, "name": f"{src.name} (copie)"})
+    copy = Task(**{**fields, "name": f"{src.name} (copy)"})
     session.add(copy)
     session.flush()
     return _out(copy)

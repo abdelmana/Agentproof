@@ -143,7 +143,7 @@ class BedrockProvider(Provider):
             import boto3
             profile = self.cfg.get("aws_profile")
             if profile and profile not in boto3.Session().available_profiles:
-                return {"ok": False, "detail": f"AWS profile « {profile} » not found"}
+                return {"ok": False, "detail": f"AWS profile '{profile}' not found"}
         except ImportError:
             return {"ok": False, "detail": "boto3 is not installed"}
         return {"ok": True, "detail": f"AWS profile {self.cfg.get('aws_profile') or '(default chain)'} · {self.cfg.get('region', '')}"}
@@ -374,13 +374,13 @@ def get(cfg: dict, provider_id: str) -> Provider:
     """Provider instance for an id declared in config (cached per configuration)."""
     providers = cfg.get("providers", {})
     if provider_id not in providers:
-        raise ProviderError(f"Unknown provider « {provider_id} ». Declare it under [providers.{provider_id}] in config.toml.")
+        raise ProviderError(f"Unknown provider '{provider_id}'. Declare it under [providers.{provider_id}] in config.toml.")
     pcfg = providers[provider_id]
     key = (provider_id, json.dumps(pcfg, sort_keys=True, default=str))
     with _lock:
         if key not in _cache:
             kind = pcfg.get("type")
             if kind not in CLASSES:
-                raise ProviderError(f"Provider « {provider_id} »: unknown type « {kind} » (expected one of {', '.join(TYPES)}).")
+                raise ProviderError(f"Provider '{provider_id}': unknown type '{kind}' (expected one of {', '.join(TYPES)}).")
             _cache[key] = CLASSES[kind](provider_id, pcfg)
         return _cache[key]

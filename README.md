@@ -148,7 +148,7 @@ The portal ships with a **demo shop in two versions** — with four switchable t
 custom date picker, CAPTCHA) and fixed — so the first run works without touching a real site.
 
 Prefer the terminal? `python run.py` runs the tasks of `config.toml` and writes a self-contained HTML report;
-`python run.py --sans-pieges` replays them on the fixed shop.
+`python run.py --no-traps` replays them on the fixed shop.
 
 ## Agent-readiness score
 
@@ -204,7 +204,7 @@ with the frontend build.
 
 ## Roadmap
 
-- English UI (the interface is currently in French)
+- Localised UI (French translation of the interface)
 - Accounts and multi-tenant workspaces (the data model is ready)
 - A CI action: fail a deploy when agents can no longer complete critical journeys
 - More agent perception modes (pure computer-use, accessibility tree only)

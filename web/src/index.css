@@ -1,34 +1,34 @@
 /* ==========================================================================
-   Rapport d'essai — style typographique international
-   Papier blanc, encre noire, filets de 1 px, grille réelle, Archivo.
-   La couleur n'apparaît que sur les marques de verdict (palette validée CVD).
+   Run report — International Typographic Style
+   White paper, black ink, 1 px rules, a real grid, Archivo.
+   Color only appears on verdict marks (CVD-validated palette).
    ========================================================================== */
 
 :root {
   color-scheme: light;
 
-  /* Encre et papier */
+  /* Ink and paper */
   --paper: #ffffff;
-  --paper-2: #f6f6f3;          /* lavis : survol, zones calmes */
+  --paper-2: #f6f6f3;          /* wash: hover, quiet areas */
   --ink: #0d0d0d;
-  --ink-2: #45443f;            /* texte secondaire (9.9:1) */
-  --ink-3: #6b6a64;            /* texte discret (5.4:1) */
-  --rule: #0d0d0d;             /* filet fort : têtes de section */
-  --rule-2: #dcdbd4;           /* filet fin : lignes de tableau, axes */
-  --rule-3: #ecebe6;           /* grille des graphiques */
-  --marker: #ffd400;           /* surligneur des pièces, sélection */
+  --ink-2: #45443f;            /* secondary text (9.9:1) */
+  --ink-3: #6b6a64;            /* subdued text (5.4:1) */
+  --rule: #0d0d0d;             /* strong rule: section heads */
+  --rule-2: #dcdbd4;           /* thin rule: table rows, axes */
+  --rule-3: #ecebe6;           /* chart grid */
+  --marker: #ffd400;           /* exhibit highlighter, selection */
   --marker-wash: rgba(255, 212, 0, 0.42);
 
-  /* Verdicts — ordre d'empilement validé (deutan/protan/tritan) */
+  /* Verdicts — validated stacking order (deutan/protan/tritan) */
   --v-ok: #1a8a3c;
   --v-review: #d99a00;
   --v-fake: #8e3fb0;
   --v-blocked: #d03b3b;
   --v-limit: #3f6fa8;
-  --v-error: #9a9890;          /* pas un verdict sur le site : neutre */
+  --v-error: #9a9890;          /* not a verdict about the site: neutral */
   --v-cancel: #c9c7bf;
 
-  /* Séquentiel (taux, densité) : une teinte, du clair au foncé */
+  /* Sequential (rates, density): one hue, light to dark */
   --seq-1: #f1f1ee;
   --seq-2: #dcdbd5;
   --seq-3: #bebdb5;
@@ -37,7 +37,7 @@
   --seq-6: #3b3a36;
   --seq-7: #0d0d0d;
 
-  /* Typographie */
+  /* Typography */
   --font: "Archivo Variable", "Archivo", "Helvetica Neue", Arial, sans-serif;
   --mono: "JetBrains Mono Variable", "JetBrains Mono", Consolas, monospace;
   --fs-xs: 0.75rem;     /* 12 */
@@ -49,7 +49,7 @@
   --fs-3xl: 3.5rem;     /* 56 */
   --fs-4xl: 5rem;       /* 80 */
 
-  /* Espacement : base 4 px */
+  /* Spacing: 4 px base */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 64px;
 
   --rail: 232px;
@@ -84,12 +84,12 @@ code, .mono { font-family: var(--mono); font-size: 0.86em; }
 .soft { color: var(--ink-2); }
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* Barres de défilement fines, à l'encre */
+/* Thin ink scrollbars */
 * { scrollbar-width: thin; scrollbar-color: #b9b8b0 transparent; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: #c9c8c0; border: 3px solid var(--paper); border-radius: 10px; }
 
-/* ---------------------------------------------------------------- Cadre */
+/* ---------------------------------------------------------------- Shell */
 .shell { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); min-height: 100dvh; }
 .rail {
   position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column;
@@ -127,7 +127,7 @@ code, .mono { font-family: var(--mono); font-size: 0.86em; }
 .topbar .crumbs a:hover { text-decoration: underline; }
 .page { padding: var(--s6) var(--s6) var(--s8); max-width: 1440px; }
 
-/* ---------------------------------------------------------------- Titres */
+/* ---------------------------------------------------------------- Headings */
 .page-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s5); align-items: end; margin-bottom: var(--s6); }
 .page-title { font-size: var(--fs-3xl); line-height: 0.98; font-weight: 650; font-stretch: 82%; letter-spacing: -0.025em; }
 .page-sub { margin-top: var(--s3); color: var(--ink-2); max-width: 70ch; }
@@ -142,7 +142,7 @@ code, .mono { font-family: var(--mono); font-size: 0.86em; }
 .section-head .aside { font-size: var(--fs-sm); color: var(--ink-2); display: flex; gap: var(--s3); align-items: center; }
 .sub-head { font-size: var(--fs-md); font-weight: 650; margin-bottom: var(--s3); }
 
-/* ---------------------------------------------------------------- Grille */
+/* ---------------------------------------------------------------- Grid */
 .grid-12 { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gutter); }
 .span-3 { grid-column: span 3; } .span-4 { grid-column: span 4; } .span-5 { grid-column: span 5; }
 .span-6 { grid-column: span 6; } .span-7 { grid-column: span 7; } .span-8 { grid-column: span 8; }
@@ -151,7 +151,7 @@ code, .mono { font-family: var(--mono); font-size: 0.86em; }
 .row { display: flex; gap: var(--s3); align-items: center; flex-wrap: wrap; }
 .spacer { flex: 1; }
 
-/* ---------------------------------------------------------------- Boutons */
+/* ---------------------------------------------------------------- Buttons */
 .btn {
   display: inline-flex; align-items: center; gap: var(--s2); height: 36px; padding: 0 var(--s4);
   border: 1px solid var(--ink); background: var(--paper); color: var(--ink); font-weight: 600; font-size: var(--fs-sm);
@@ -171,7 +171,7 @@ code, .mono { font-family: var(--mono); font-size: 0.86em; }
 .icon-btn:hover { border-color: var(--rule-2); }
 .icon-btn svg { width: 16px; height: 16px; }
 
-/* ---------------------------------------------------------------- Formulaires */
+/* ---------------------------------------------------------------- Forms */
 .field { display: grid; gap: 6px; }
 .field > label, .label { font-size: var(--fs-sm); font-weight: 600; }
 .field .hint { font-size: var(--fs-xs); color: var(--ink-3); }
@@ -201,7 +201,7 @@ code, .mono { font-family: var(--mono); font-size: 0.86em; }
 .choice:hover { background: var(--paper-2); }
 .choice input { accent-color: var(--ink); width: 16px; height: 16px; margin: 3px 0 0; }
 
-/* ---------------------------------------------------------------- Tableaux */
+/* ---------------------------------------------------------------- Tables */
 .table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
 .table th {
   text-align: left; font-weight: 600; color: var(--ink-2); font-size: var(--fs-xs);
@@ -256,14 +256,14 @@ details[open] > summary::before { transform: rotate(45deg); }
 .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink); animation: pulse 1.4s var(--ease-out) infinite; }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(13,13,13,.45); } 100% { box-shadow: 0 0 0 8px rgba(13,13,13,0); } }
 
-/* Gravité : une seule échelle de tailles de point, partout */
+/* Severity: a single scale of dot sizes, everywhere */
 .sev { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-sm); }
 .sev .dot { border-radius: 50%; background: var(--ink); flex: none; }
 .sev.bloquant .dot { width: 12px; height: 12px; }
 .sev.eleve .dot { width: 8px; height: 8px; margin: 0 2px; }
 .sev.moyen .dot { width: 5px; height: 5px; margin: 0 3.5px; }
 
-/* Plaques d'agent : nom fixe, modèle, perception */
+/* Agent plates: fixed name, model, perception */
 .plate { display: inline-grid; grid-template-columns: auto auto; column-gap: 10px; align-items: baseline; border: 1px solid var(--ink); padding: 3px 8px; line-height: 1.25; }
 .plate b { font-weight: 650; font-size: var(--fs-sm); }
 .plate span { font-size: var(--fs-xs); color: var(--ink-2); }
@@ -278,7 +278,7 @@ details[open] > summary::before { transform: rotate(45deg); }
 .tag.warn { border-color: var(--ink); color: var(--ink); border-style: dashed; }
 .tag.alert { border-color: var(--ink); background: var(--ink); color: var(--paper); }
 
-/* ---------------------------------------------------------------- Chiffres typographiés */
+/* ---------------------------------------------------------------- Typeset figures */
 .figures { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); border-top: 1px solid var(--rule); }
 .figure { padding: var(--s4) var(--s5) var(--s4) 0; border-right: 1px solid var(--rule-2); }
 .figure + .figure { padding-left: var(--s5); }
@@ -290,7 +290,7 @@ details[open] > summary::before { transform: rotate(45deg); }
 .figure .f-foot { margin-top: var(--s2); font-size: var(--fs-xs); color: var(--ink-2); }
 .delta.up { color: #0e6b2b; } .delta.down { color: #a12626; }
 
-/* ---------------------------------------------------------------- Notes et états */
+/* ---------------------------------------------------------------- Notes and states */
 .note { border: 1px solid var(--rule-2); padding: var(--s3) var(--s4); font-size: var(--fs-sm); display: flex; gap: var(--s3); align-items: flex-start; }
 .note svg { width: 16px; height: 16px; flex: none; margin-top: 2px; }
 .note.warn { border-color: var(--v-review); background: #fff8e6; }
@@ -302,7 +302,7 @@ details[open] > summary::before { transform: rotate(45deg); }
 .loading { padding: var(--s6) 0; color: var(--ink-3); font-size: var(--fs-sm); }
 .refetching { opacity: 0.55; transition: opacity 160ms; }
 
-/* ---------------------------------------------------------------- Onglets */
+/* ---------------------------------------------------------------- Tabs */
 .tabs { display: flex; gap: 0; border-bottom: 1px solid var(--rule); margin-bottom: var(--s5); overflow-x: auto; }
 .tabs a, .tabs button {
   padding: 10px var(--s4); text-decoration: none; font-weight: 600; font-size: var(--fs-sm);
@@ -311,12 +311,12 @@ details[open] > summary::before { transform: rotate(45deg); }
 .tabs a:hover, .tabs button:hover { color: var(--ink); }
 .tabs a[aria-current="page"], .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
 
-/* Barre de filtres : une rangée au-dessus de tout ce qu'elle filtre */
+/* Filter bar: one row above everything it filters */
 .filters { display: flex; gap: var(--s3); align-items: end; flex-wrap: wrap; padding: var(--s3) 0; border-bottom: 1px solid var(--rule-2); margin-bottom: var(--s5); }
 .filters .field { min-width: 170px; }
 .filters .select, .filters .input { height: 34px; padding: 4px 8px; font-size: var(--fs-sm); }
 
-/* ---------------------------------------------------------------- Tiroir (dialog) */
+/* ---------------------------------------------------------------- Drawer (dialog) */
 dialog.drawer {
   margin: 0 0 0 auto; height: 100dvh; max-height: 100dvh; width: min(640px, 100vw); max-width: 100vw;
   border: 0; border-left: 1px solid var(--rule); padding: 0; background: var(--paper);
@@ -331,7 +331,7 @@ dialog.drawer::backdrop { background: rgba(13,13,13,.28); }
 .drawer-body { overflow-y: auto; padding: var(--s5); display: grid; gap: var(--s5); align-content: start; }
 .drawer-foot { border-top: 1px solid var(--rule); padding: var(--s4) var(--s5); display: flex; gap: var(--s3); align-items: center; }
 
-/* ---------------------------------------------------------------- Graphiques */
+/* ---------------------------------------------------------------- Charts */
 .chart { position: relative; }
 .chart svg { display: block; overflow: visible; }
 .chart text { font-family: var(--font); fill: var(--ink-3); font-size: 11px; }
@@ -352,7 +352,7 @@ dialog.drawer::backdrop { background: rgba(13,13,13,.28); }
 .tooltip .tt-row b { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .tooltip .tt-key { width: 10px; height: 2px; flex: none; }
 
-/* ---------------------------------------------------------------- Mode présentation */
+/* ---------------------------------------------------------------- Presentation mode */
 .presenting .hide-in-presentation { display: none !important; }
 .third-media { position: relative; }
 .presenting .third-media { overflow: hidden; }
@@ -360,7 +360,7 @@ dialog.drawer::backdrop { background: rgba(13,13,13,.28); }
 .presenting .third-media::before { content: ""; position: absolute; inset: 0; border: 1px solid var(--ink); pointer-events: none; z-index: 1; }
 .presenting .third-media.thumb::after { content: none; }
 .presenting .third-media::after {
-  content: "Capture floutée en présentation (site tiers)"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  content: "Screenshot blurred in presentation mode (third-party site)"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   background: var(--paper); border: 1px solid var(--ink); padding: 4px 10px; font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; pointer-events: none; z-index: 2;
 }
 .presenting { --fs-3xl: 4.25rem; }

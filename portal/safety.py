@@ -1,4 +1,4 @@
-"""Garde-fous : adresses e-mail réelles, consentement, robots.txt."""
+"""Safeguards: real email addresses, consent, robots.txt."""
 import re
 from urllib.parse import urlparse
 from urllib.robotparser import RobotFileParser
@@ -9,7 +9,7 @@ EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)")
 
 
 def real_emails(texts, allowed_domains):
-    """Adresses qui ne sont pas sur un domaine de test autorisé (ex. example.com)."""
+    """Addresses that are not on an allowed test domain (e.g. example.com)."""
     allowed = {d.lower() for d in allowed_domains}
     found = []
     for text in texts:
@@ -21,28 +21,28 @@ def real_emails(texts, allowed_domains):
 
 
 def task_problems(task, site, allowed_domains):
-    """Liste des problèmes bloquants pour enregistrer ou lancer une tâche (codes + messages)."""
+    """Blocking problems for saving or launching a task (codes + messages)."""
     problems = []
     texts = [task.instruction, task.stop_point, *[str(v) for v in (task.test_data or {}).values()]]
     emails = real_emails(texts, allowed_domains)
     if emails and not task.own_email_ack:
         problems.append({
             "code": "email_reel",
-            "message": "Adresse(s) qui semblent réelles : " + ", ".join(emails)
-                       + ". Utilisez une adresse de test (@example.com) ou confirmez que vous la contrôlez.",
+            "message": "Address(es) that look real: " + ", ".join(emails)
+                       + ". Use a test address (@example.com) or confirm that you control it.",
         })
     if task.safety_level == "transactionnel" and site.kind != "demo" and site.ownership != "proprietaire":
         if not (task.consent_by.strip() and task.consent_date.strip()):
             problems.append({
                 "code": "consentement",
-                "message": "Une tâche transactionnelle sur un site tiers exige l'accord écrit du propriétaire "
-                           "(nom de la personne et date).",
+                "message": "A transactional task on a third-party site requires the owner's written consent "
+                           "(name of the person and date).",
             })
     return problems
 
 
 def robots_allows(url, timeout=5.0):
-    """True si robots.txt autorise l'accès à l'URL (ou s'il est absent / injoignable)."""
+    """True if robots.txt allows access to the URL (or if it is missing / unreachable)."""
     parts = urlparse(url)
     robots_url = f"{parts.scheme}://{parts.netloc}/robots.txt"
     try:

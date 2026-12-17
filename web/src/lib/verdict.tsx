@@ -1,4 +1,4 @@
-// Une couleur et une icône fixes par verdict, partout. Jamais la couleur seule : toujours icône + libellé.
+// One fixed color and icon per verdict, everywhere. Never color alone: always icon + label.
 import {
   Ban, Check, Clock, Hourglass, OctagonX, ShieldAlert, Theater, TriangleAlert, CircleHelp, Wrench, type LucideIcon,
 } from 'lucide-react'
@@ -10,18 +10,18 @@ export type VerdictFamily = 'ok' | 'review' | 'fake' | 'blocked' | 'limit' | 'er
 interface Meta { label: string; family: VerdictFamily; icon: LucideIcon; short: string }
 
 export const VERDICT_META: Record<string, Meta> = {
-  reussi: { label: 'Réussi', short: 'Réussi', family: 'ok', icon: Check },
-  bloque_captcha: { label: 'Bloqué : CAPTCHA', short: 'CAPTCHA', family: 'blocked', icon: ShieldAlert },
-  bloque_element: { label: 'Bloqué : élément introuvable', short: 'Élément introuvable', family: 'blocked', icon: OctagonX },
-  bloque_page: { label: 'Bloqué : page bloquée', short: 'Page bloquée', family: 'blocked', icon: OctagonX },
-  bloque_info: { label: 'Bloqué : information manquante', short: 'Information manquante', family: 'blocked', icon: OctagonX },
-  bloque_autre: { label: 'Bloqué : autre', short: 'Bloqué (autre)', family: 'blocked', icon: OctagonX },
-  echec_revu: { label: 'Échec (revue humaine)', short: 'Échec revu', family: 'blocked', icon: OctagonX },
-  fausse_reussite: { label: 'Fausse réussite', short: 'Fausse réussite', family: 'fake', icon: Theater },
-  a_verifier: { label: 'À vérifier', short: 'À vérifier', family: 'review', icon: CircleHelp },
-  limite_etapes: { label: "Limite d'étapes", short: "Limite d'étapes", family: 'limit', icon: Hourglass },
-  erreur_technique: { label: 'Erreur technique', short: 'Erreur technique', family: 'error', icon: Wrench },
-  annule: { label: 'Annulé', short: 'Annulé', family: 'cancel', icon: Ban },
+  reussi: { label: 'Success', short: 'Success', family: 'ok', icon: Check },
+  bloque_captcha: { label: 'Blocked: CAPTCHA', short: 'CAPTCHA', family: 'blocked', icon: ShieldAlert },
+  bloque_element: { label: 'Blocked: element not found', short: 'Element not found', family: 'blocked', icon: OctagonX },
+  bloque_page: { label: 'Blocked: page blocked', short: 'Page blocked', family: 'blocked', icon: OctagonX },
+  bloque_info: { label: 'Blocked: missing information', short: 'Missing information', family: 'blocked', icon: OctagonX },
+  bloque_autre: { label: 'Blocked: other', short: 'Other', family: 'blocked', icon: OctagonX },
+  echec_revu: { label: 'Failed (human review)', short: 'Failed (reviewed)', family: 'blocked', icon: OctagonX },
+  fausse_reussite: { label: 'False success', short: 'False success', family: 'fake', icon: Theater },
+  a_verifier: { label: 'Needs review', short: 'Needs review', family: 'review', icon: CircleHelp },
+  limite_etapes: { label: 'Step limit reached', short: 'Step limit reached', family: 'limit', icon: Hourglass },
+  erreur_technique: { label: 'Technical error', short: 'Technical error', family: 'error', icon: Wrench },
+  annule: { label: 'Cancelled', short: 'Cancelled', family: 'cancel', icon: Ban },
 }
 
 export const FAMILY_COLOR: Record<VerdictFamily, string> = {
@@ -29,28 +29,28 @@ export const FAMILY_COLOR: Record<VerdictFamily, string> = {
   limit: 'var(--v-limit)', error: 'var(--v-error)', cancel: 'var(--v-cancel)',
 }
 
-/** Ordre d'empilement validé (contrôle daltonisme) : réussi, à vérifier, fausse réussite, bloqué, limite, erreur. */
+/** Validated stacking order (color-blindness checked): success, needs review, false success, blocked, limit, error. */
 export const STACK_ORDER: { family: VerdictFamily; label: string; codes: string[] }[] = [
-  { family: 'ok', label: 'Réussi', codes: ['reussi'] },
-  { family: 'review', label: 'À vérifier', codes: ['a_verifier'] },
-  { family: 'fake', label: 'Fausse réussite', codes: ['fausse_reussite'] },
-  { family: 'blocked', label: 'Bloqué', codes: ['bloque_captcha', 'bloque_element', 'bloque_page', 'bloque_info', 'bloque_autre', 'echec_revu'] },
-  { family: 'limit', label: "Limite d'étapes", codes: ['limite_etapes'] },
-  { family: 'error', label: 'Erreur technique', codes: ['erreur_technique'] },
+  { family: 'ok', label: 'Success', codes: ['reussi'] },
+  { family: 'review', label: 'Needs review', codes: ['a_verifier'] },
+  { family: 'fake', label: 'False success', codes: ['fausse_reussite'] },
+  { family: 'blocked', label: 'Blocked', codes: ['bloque_captcha', 'bloque_element', 'bloque_page', 'bloque_info', 'bloque_autre', 'echec_revu'] },
+  { family: 'limit', label: 'Step limit reached', codes: ['limite_etapes'] },
+  { family: 'error', label: 'Technical error', codes: ['erreur_technique'] },
 ]
 
 export const verdictMeta = (code?: string | null): Meta | null => (code ? VERDICT_META[code] ?? null : null)
 
 export function VerdictMark({ code, status, size, label }: { code?: VerdictCode | string; status?: RunStatus; size?: 'lg'; label?: string }) {
   if (status === 'queued') {
-    return <span className={`verdict ${size ?? ''}`}><span className="glyph" style={{ background: 'var(--ink-3)' }}><Clock aria-hidden /></span>En file</span>
+    return <span className={`verdict ${size ?? ''}`}><span className="glyph" style={{ background: 'var(--ink-3)' }}><Clock aria-hidden /></span>Queued</span>
   }
   if (status === 'running') {
-    return <span className={`verdict ${size ?? ''}`}><span className="live-dot" aria-hidden />En cours</span>
+    return <span className={`verdict ${size ?? ''}`}><span className="live-dot" aria-hidden />Running</span>
   }
   const meta = verdictMeta(code)
   if (!meta) {
-    return <span className={`verdict ${size ?? ''}`}><span className="glyph" style={{ background: 'var(--ink-3)' }}><TriangleAlert aria-hidden /></span>{label ?? 'Inconnu'}</span>
+    return <span className={`verdict ${size ?? ''}`}><span className="glyph" style={{ background: 'var(--ink-3)' }}><TriangleAlert aria-hidden /></span>{label ?? 'Unknown'}</span>
   }
   const Icon = meta.icon
   return (
@@ -61,7 +61,15 @@ export function VerdictMark({ code, status, size, label }: { code?: VerdictCode 
   )
 }
 
+/** Client-side verdict label (English) by code, falling back to the server-provided label. */
+export const verdictLabel = (code?: string | null, serverLabel?: string | null): string =>
+  verdictMeta(code)?.label ?? serverLabel ?? code ?? ''
+
+/** Severity codes are stored in French in the DB ("bloquant" / "élevé" / "moyen"); only the display is translated. */
+export const SEVERITY_LABEL: Record<string, string> = { bloquant: 'Blocking', 'élevé': 'High', moyen: 'Medium' }
+export const severityLabel = (value: string) => SEVERITY_LABEL[value] ?? value
+
 export const SEVERITY_CLASS: Record<string, string> = { bloquant: 'bloquant', 'élevé': 'eleve', moyen: 'moyen' }
 export function Severity({ value }: { value: string }) {
-  return <span className={`sev ${SEVERITY_CLASS[value] ?? 'moyen'}`}><span className="dot" aria-hidden />{value}</span>
+  return <span className={`sev ${SEVERITY_CLASS[value] ?? 'moyen'}`}><span className="dot" aria-hidden />{severityLabel(value)}</span>
 }

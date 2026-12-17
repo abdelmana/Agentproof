@@ -1,4 +1,4 @@
-"""File d'essais : un processus d'essai à la fois, budget, cadence par domaine, délai max, annulation."""
+"""Run queue: one run process at a time, budget, per-domain pacing, timeout, cancellation."""
 import logging
 import os
 import subprocess
@@ -29,20 +29,20 @@ def _kill_tree(pid):
 
 
 def recover():
-    """Au démarrage : les essais restés « en cours » ont été interrompus par l'arrêt du portail."""
+    """On start-up: runs still "running" were interrupted when the portal stopped."""
     with session_scope() as s:
         for run in s.scalars(select(Run).where(Run.status == "running")).all():
             if run.worker_pid and psutil.pid_exists(run.worker_pid):
                 _kill_tree(run.worker_pid)
             run.status, run.finished_at = "error", utcnow()
-            run.error = "Interrompu : le portail a été arrêté pendant l'essai."
+            run.error = "Interrupted: the portal was stopped during the run."
             run.verdict_code, run.verdict_label = "erreur_technique", catalog.VERDICTS["erreur_technique"]
             launching.refresh_launch_status(s, run.launch_id)
 
 
 class Supervisor(threading.Thread):
     def __init__(self):
-        super().__init__(name="superviseur", daemon=True)
+        super().__init__(name="supervisor", daemon=True)
         self.stop_event = threading.Event()
         self.proc = None
         self.run_id = None
@@ -50,13 +50,13 @@ class Supervisor(threading.Thread):
         self.paused = False
         self.pause_reason = ""
 
-    # --- boucle -------------------------------------------------------------
+    # --- loop ---------------------------------------------------------------
     def run(self):
         while not self.stop_event.is_set():
             try:
                 self.tick()
             except Exception:
-                log.exception("Erreur du superviseur")
+                log.exception("Supervisor error")
             self.stop_event.wait(1.0)
 
     def stop(self):
@@ -78,13 +78,13 @@ class Supervisor(threading.Thread):
         if run_id is not None:
             self._spawn(run_id)
 
-    # --- réservation --------------------------------------------------------
+    # --- claiming ----------------------------------------------------------
     def budget_block(self, session, workspace_id):
         budget = launching.spend(session, workspace_id)
         if budget["remaining_today"] <= 0:
-            return f"Budget du jour atteint ({budget['today']:.2f} $ / {budget['daily_budget']:.2f} $)."
+            return f"Daily budget reached (${budget['today']:.2f} / ${budget['daily_budget']:.2f})."
         if budget["remaining_month"] <= 0:
-            return f"Budget du mois atteint ({budget['month']:.2f} $ / {budget['monthly_budget']:.2f} $)."
+            return f"Monthly budget reached (${budget['month']:.2f} / ${budget['monthly_budget']:.2f})."
         return ""
 
     def _claim(self):
@@ -112,8 +112,8 @@ class Supervisor(threading.Thread):
                     if today >= portal["domain_daily_max"]:
                         run.status, run.finished_at = "error", utcnow()
                         run.verdict_code, run.verdict_label = "erreur_technique", catalog.VERDICTS["erreur_technique"]
-                        run.error = (f"Limite de {portal['domain_daily_max']} essais par 24 h atteinte pour {domain} "
-                                     "(protection des sites tiers).")
+                        run.error = (f"Limit of {portal['domain_daily_max']} runs per 24 h reached for {domain} "
+                                     "(third-party site protection).")
                         launching.refresh_launch_status(s, run.launch_id)
                         continue
                 self.pause_reason = ""
@@ -135,9 +135,9 @@ class Supervisor(threading.Thread):
         self.run_id = run_id
         with session_scope() as s:
             s.get(Run, run_id).worker_pid = self.proc.pid
-        log.info("Essai %s démarré (pid %s)", run_id, self.proc.pid)
+        log.info("Run %s started (pid %s)", run_id, self.proc.pid)
 
-    # --- surveillance -------------------------------------------------------
+    # --- monitoring ---------------------------------------------------------
     def _watch_running(self):
         timeout = settings.cfg()["portal"]["run_timeout_s"]
         with session_scope() as s:
@@ -160,11 +160,11 @@ class Supervisor(threading.Thread):
                     run.finished_at = utcnow()
                     if reason == "annule":
                         run.status, run.verdict_code = "canceled", "annule"
-                        run.verdict_label, run.error = catalog.VERDICTS["annule"], "Essai annulé (arrêt forcé)."
+                        run.verdict_label, run.error = catalog.VERDICTS["annule"], "Run cancelled (forced stop)."
                     else:
                         run.status, run.verdict_code = "error", "erreur_technique"
                         run.verdict_label = catalog.VERDICTS["erreur_technique"]
-                        run.error = f"Délai dépassé : l'essai a duré plus de {timeout} s."
+                        run.error = f"Timeout: the run lasted more than {timeout} s."
                     launching.refresh_launch_status(s, run.launch_id)
             self._clear()
 
@@ -174,9 +174,9 @@ class Supervisor(threading.Thread):
             if run is not None and run.status == "running":
                 run.status, run.finished_at = "error", utcnow()
                 run.verdict_code, run.verdict_label = "erreur_technique", catalog.VERDICTS["erreur_technique"]
-                run.error = f"Le processus d'essai s'est arrêté de façon inattendue (code {code}). Voir worker.log."
+                run.error = f"The run process stopped unexpectedly (code {code}). See worker.log."
                 launching.refresh_launch_status(s, run.launch_id)
-        log.info("Essai %s terminé (code %s)", self.run_id, code)
+        log.info("Run %s finished (code %s)", self.run_id, code)
         self._clear()
 
     def _clear(self):
@@ -184,9 +184,9 @@ class Supervisor(threading.Thread):
             self.log_file.close()
         self.proc, self.run_id, self.log_file = None, None, None
 
-    # --- état ---------------------------------------------------------------
+    # --- state --------------------------------------------------------------
     def state(self):
-        return {"paused": self.paused, "pause_reason": self.pause_reason if not self.paused else "Mise en pause manuelle",
+        return {"paused": self.paused, "pause_reason": self.pause_reason if not self.paused else "Paused manually",
                 "running_run_id": self.run_id}
 
 

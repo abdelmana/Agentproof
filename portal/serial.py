@@ -1,4 +1,6 @@
-"""Sérialisation JSON des objets du portail (dates en UTC avec suffixe Z)."""
+"""JSON serialization of portal objects (dates in UTC with a Z suffix)."""
+from crashtest.audit import RULES, rule
+
 from . import catalog
 
 
@@ -31,7 +33,7 @@ def task(t, **extra):
 def agent(a, **extra):
     return {"id": a.id, "name": a.name, "provider": a.provider, "model_id": a.model_id, "screenshot": a.screenshot, "max_tokens": a.max_tokens,
             "price_in": a.price_in, "price_out": a.price_out, "enabled": a.enabled, "source": a.source,
-            "perception": "vision" if a.screenshot else "texte seul", "archived": a.archived_at is not None, **extra}
+            "perception": "vision" if a.screenshot else "text only", "archived": a.archived_at is not None, **extra}
 
 
 def schedule(sch, next_run=None, **extra):
@@ -54,8 +56,8 @@ def run_summary(r):
         "site_id": r.site_id, "site": r.site.name if r.site else "", "site_kind": r.site.kind if r.site else "",
         "task_id": r.task_id, "task": (r.task_snapshot or {}).get("name") or (r.task.name if r.task else ""),
         "agent_id": r.agent_id, "agent": snap.get("name") or (r.agent.name if r.agent else ""),
-        "model_id": snap.get("model_id", ""), "provider": snap.get("provider", ""), "perception": "vision" if snap.get("screenshot", True) else "texte seul",
-        "verdict_code": r.verdict_code, "verdict_label": r.verdict_label or catalog.VERDICTS.get(r.verdict_code, ""),
+        "model_id": snap.get("model_id", ""), "provider": snap.get("provider", ""), "perception": "vision" if snap.get("screenshot", True) else "text only",
+        "verdict_code": r.verdict_code, "verdict_label": catalog.VERDICTS.get(r.verdict_code) or r.verdict_label or "",
         "verdict_by": r.verdict_by, "judge_confidence": r.judge_confidence, "disagreement": r.disagreement,
         "n_steps": r.n_steps, "max_steps": (r.task_snapshot or {}).get("max_steps"),
         "cost_usd": round(r.cost_usd or 0, 4), "duration_s": r.duration_s,
@@ -76,6 +78,16 @@ def proof(p, run_id):
             "found_in": p.found_in, "step_n": p.step_n, "capture": media(run_id, p.capture)}
 
 
+def issue_text(kind_code, label, advice):
+    """Current (English) label and advice for an issue, even when the stored row is in French."""
+    current = catalog.ISSUE_KIND_LABELS.get(kind_code)
+    if current:
+        return current, RULES[current][1]
+    known = rule(label)
+    return label, (known[1] if known else advice)
+
+
 def issue(i):
-    return {"page": i.page_path, "kind": i.kind_code, "label": i.kind_label, "element": i.element, "sample": i.sample,
-            "occurrences": i.occurrences, "severity": i.severity, "advice": i.advice}
+    label, advice = issue_text(i.kind_code, i.kind_label, i.advice)
+    return {"page": i.page_path, "kind": i.kind_code, "label": label, "element": i.element, "sample": i.sample,
+            "occurrences": i.occurrences, "severity": i.severity, "advice": advice}

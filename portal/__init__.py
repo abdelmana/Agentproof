@@ -1,1 +1,1 @@
-"""Portail du crash-test d'agents IA : API FastAPI, file d'essais, planificateur."""
+"""AI agent crash-test portal: FastAPI API, run queue, scheduler."""

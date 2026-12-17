@@ -1,4 +1,4 @@
-"""Import des campagnes lancées en ligne de commande (rapports/*/resultats.json)."""
+"""Imports campaigns launched from the command line (rapports/*/resultats.json)."""
 import json
 import shutil
 from datetime import datetime, timezone
@@ -8,23 +8,23 @@ from pathlib import Path
 from sqlalchemy import select
 
 from crashtest import report as report_mod
-from crashtest.audit import RULES
+from crashtest.audit import rule
 
 from . import catalog, safety, settings
 from .models import Agent, Issue, Launch, Proof, Run, Site, Step, Task
 
-LEGACY_NOTE = "(Instruction non conservée par l'ancien format de rapport.)"
+LEGACY_NOTE = "(Instruction not kept by the old report format.)"
 
 
 def _site_for(s, ws, url):
-    host = safety.domain_of(url) or "inconnu"
+    host = safety.domain_of(url) or "unknown"
     name = f"Import · {host}"
     site = s.scalar(select(Site).where(Site.workspace_id == ws, Site.name == name))
     if site is None:
         kind = "demo" if host in ("127.0.0.1", "localhost") else "web"
         site = Site(workspace_id=ws, name=name, base_url=f"{url.split('/')[0]}//{url.split('/')[2]}" if "//" in url else url,
                     kind=kind, ownership="proprietaire" if kind == "demo" else "tiers",
-                    notes="Créé automatiquement par l'import d'anciens rapports.")
+                    notes="Created automatically when importing old reports.")
         s.add(site)
         s.flush()
     return site
@@ -66,8 +66,8 @@ def import_reports(s, ws, reports_dir=None):
             local = datetime.strptime(folder.name, "%Y%m%d-%H%M%S").replace(tzinfo=ZoneInfo(settings.TIMEZONE))
         except ValueError:
             local = datetime.fromtimestamp(folder.stat().st_mtime, tz=ZoneInfo(settings.TIMEZONE))
-        created = local.astimezone(timezone.utc).replace(tzinfo=None)  # stockage en UTC
-        launch = Launch(workspace_id=ws, trigger="import", label=f"Import du {local:%d/%m/%Y %H:%M}",
+        created = local.astimezone(timezone.utc).replace(tzinfo=None)  # stored in UTC
+        launch = Launch(workspace_id=ws, trigger="import", label=f"Import of {local:%b %d, %Y %H:%M}",
                         status="terminee", created_at=created, finished_at=created,
                         settings_snapshot={"source_dir": folder.name})
         s.add(launch)
@@ -76,8 +76,8 @@ def import_reports(s, ws, reports_dir=None):
             steps = e.get("steps", [])
             start_url = steps[0]["url"] if steps else e.get("final_url", "")
             site = _site_for(s, ws, start_url)
-            task = _task_for(s, ws, site, e.get("task", "Tâche importée"), start_url)
-            agent = _agent_for(s, ws, e.get("agent", "Agent importé"), e.get("model_id", ""))
+            task = _task_for(s, ws, site, e.get("task", "Imported task"), start_url)
+            agent = _agent_for(s, ws, e.get("agent", "Imported agent"), e.get("model_id", ""))
             judge = e.get("judge") or {}
             usage = e.get("usage", {"input": 0, "output": 0})
             ju = judge.get("usage", {"input": 0, "output": 0})
@@ -120,7 +120,7 @@ def import_reports(s, ws, reports_dir=None):
                             kind_label=issue.get("probleme", ""), element=issue.get("element", ""),
                             sample=(issue.get("exemple") or "")[:200], occurrences=issue.get("occurrences", 1),
                             severity=issue.get("gravite", "moyen"),
-                            advice=issue.get("conseil") or RULES.get(issue.get("probleme", ""), ("", ""))[1]))
+                            advice=issue.get("conseil") or (rule(issue.get("probleme", "")) or ("", ""))[1]))
             source = folder / e.get("dir", "")
             if e.get("dir") and source.is_dir():
                 target = settings.media_dir(ws, run.id)

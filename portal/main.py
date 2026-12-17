@@ -1,4 +1,4 @@
-"""Application FastAPI : API, médias des essais, interface construite (web/dist)."""
+"""FastAPI application: API, run media, built UI (web/dist)."""
 import logging
 import re
 from contextlib import asynccontextmanager
@@ -29,7 +29,7 @@ async def lifespan(_app):
     supervisor.stop()
 
 
-app = FastAPI(title="Agentproof — portail", lifespan=lifespan)
+app = FastAPI(title="Agentproof — portal", lifespan=lifespan)
 app.include_router(router)
 
 

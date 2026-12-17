@@ -1,4 +1,4 @@
-"""Connexion SQLite (WAL : l'API et le processus d'essai écrivent en parallèle)."""
+"""SQLite connection (WAL: the API and the run process write in parallel)."""
 from contextlib import contextmanager
 from datetime import datetime, timezone
 
@@ -13,7 +13,7 @@ class Base(DeclarativeBase):
 
 
 def utcnow():
-    """Heure UTC sans fuseau (stockage SQLite) ; l'API la sérialise avec le suffixe Z."""
+    """Naive UTC time (SQLite storage); the API serializes it with a Z suffix."""
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
@@ -46,17 +46,17 @@ def session_scope():
 
 
 def get_session():
-    """Dépendance FastAPI."""
+    """FastAPI dependency."""
     with session_scope() as session:
         yield session
 
 
-# Colonnes ajoutées après la première version : (table, colonne, DDL). Ajoutées au démarrage si absentes.
+# Columns added after the first version: (table, column, DDL). Added at start-up when missing.
 ADDED_COLUMNS = [("agents", "provider", "VARCHAR(40) NOT NULL DEFAULT ''")]
 
 
 def init():
-    from . import models  # noqa: F401  (enregistre les tables)
+    from . import models  # noqa: F401  (registers the tables)
     Base.metadata.create_all(engine)
     with engine.begin() as conn:
         for table, column, ddl in ADDED_COLUMNS:

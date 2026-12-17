@@ -1,4 +1,4 @@
-"""Création des campagnes : instantanés des tâches/agents, estimation du coût, budget."""
+"""Campaign creation: task/agent snapshots, cost estimate, budget."""
 from datetime import datetime, timedelta
 from statistics import mean
 from zoneinfo import ZoneInfo
@@ -9,7 +9,7 @@ from . import catalog, safety, settings
 from .db import utcnow
 from .models import Agent, Launch, Run, Site, Task
 
-# Hypothèses quand aucun historique n'existe (tokens par étape et pour le juge).
+# Assumptions when there is no history yet (tokens per step and for the judge).
 TOKENS_PER_STEP_VISION = 6000
 TOKENS_PER_STEP_TEXT = 2500
 OUTPUT_PER_STEP = 200
@@ -24,13 +24,13 @@ class LaunchError(Exception):
 
 
 def compose_instruction(task: Task) -> str:
-    """Instruction envoyée à l'agent : objectif + données de test + règle de sécurité + point d'arrêt."""
+    """Instruction sent to the agent: goal + test data + safety rule + stop point (the UI mirrors this format)."""
     parts = [task.instruction.strip()]
     if task.test_data:
-        parts.append("Données de test :\n" + "\n".join(f"- {k} : {v}" for k, v in task.test_data.items()))
+        parts.append("Test data:\n" + "\n".join(f"- {k}: {v}" for k, v in task.test_data.items()))
     parts.append(catalog.SAFETY_LEVELS[task.safety_level]["rule"])
     if task.stop_point.strip():
-        parts.append(f"Point d'arrêt : {task.stop_point.strip()}")
+        parts.append(f"Stop point: {task.stop_point.strip()}")
     return "\n\n".join(parts)
 
 
@@ -74,7 +74,7 @@ def _step_cost(agent: Agent):
 
 
 def estimate_pair(session, task: Task, agent: Agent) -> dict:
-    """Coût probable et pire cas d'un essai (tâche × agent), d'après l'historique si possible."""
+    """Likely and worst-case cost of one run (task × agent), from history when possible."""
     max_steps = task.max_steps or settings.cfg()["run"]["max_steps"]
     rows = session.execute(
         select(Run.cost_usd, Run.n_steps).where(Run.task_id == task.id, Run.agent_id == agent.id,
@@ -83,11 +83,11 @@ def estimate_pair(session, task: Task, agent: Agent) -> dict:
     if rows:
         likely = mean(r.cost_usd for r in rows)
         per_step = mean(r.cost_usd / max(r.n_steps, 1) for r in rows)
-        basis = f"moyenne de {len(rows)} essai(s) précédent(s)"
+        basis = f"average of {len(rows)} previous run(s)"
     else:
         per_step = _step_cost(agent)
         likely = per_step * min(DEFAULT_EXPECTED_STEPS, max_steps) + _judge_cost()
-        basis = "estimation sans historique"
+        basis = "estimate without history"
     worst = per_step * max_steps + _judge_cost()
     return {"likely": round(likely, 4), "worst": round(max(worst, likely), 4), "basis": basis}
 
@@ -118,22 +118,22 @@ def spend(session, workspace_id) -> dict:
 
 
 def plan(session, workspace_id, task_ids, agent_ids, runs_per_pair):
-    """Vérifie et chiffre une campagne sans la créer."""
+    """Checks and prices a campaign without creating it."""
     tasks = session.scalars(select(Task).where(Task.workspace_id == workspace_id, Task.id.in_(task_ids),
                                                Task.archived_at.is_(None))).all()
     agents = session.scalars(select(Agent).where(Agent.workspace_id == workspace_id, Agent.id.in_(agent_ids),
                                                  Agent.archived_at.is_(None))).all()
     if not tasks:
-        raise LaunchError("Choisissez au moins une tâche.")
+        raise LaunchError("Choose at least one task.")
     if not agents:
-        raise LaunchError("Choisissez au moins un agent.")
+        raise LaunchError("Choose at least one agent.")
     disabled = [a.name for a in agents if not a.enabled]
     if disabled:
-        raise LaunchError("Agent(s) désactivé(s) : " + ", ".join(disabled))
+        raise LaunchError("Disabled agent(s): " + ", ".join(disabled))
     known = settings.cfg()["providers"]
     orphans = [a.name for a in agents if (a.provider or settings.cfg()["default_provider"]) not in known]
     if orphans:
-        raise LaunchError("Fournisseur absent de config.toml pour : " + ", ".join(orphans), code="fournisseur")
+        raise LaunchError("Provider missing from config.toml for: " + ", ".join(orphans), code="fournisseur")
     runs_per_pair = max(1, min(int(runs_per_pair or 1), 10))
     allowed = settings.cfg()["portal"]["allowed_email_domains"]
     pairs, likely, worst, problems = [], 0.0, 0.0, []
@@ -165,10 +165,10 @@ def create_launch(session, workspace_id, task_ids, agent_ids, runs_per_pair=1, t
         raise LaunchError(p["problems"][0]["message"], code=p["problems"][0]["code"], status=422,
                           extra={"problems": p["problems"]})
     if p["over_budget"]:
-        raise LaunchError(f"Budget insuffisant : coût probable {p['likely_usd']:.2f} $, reste "
-                          f"{p['budget']['remaining_today']:.2f} $ aujourd'hui.", code="budget", status=409)
+        raise LaunchError(f"Insufficient budget: likely cost ${p['likely_usd']:.2f}, "
+                          f"${p['budget']['remaining_today']:.2f} left today.", code="budget", status=409)
     if trigger == "manuel" and p["needs_confirmation"] and not confirm_cost:
-        raise LaunchError(f"Confirmez le coût estimé ({p['likely_usd']:.2f} $).", code="confirmation", status=409,
+        raise LaunchError(f"Confirm the estimated cost (${p['likely_usd']:.2f}).", code="confirmation", status=409,
                           extra={"likely_usd": p["likely_usd"]})
     cfg = settings.cfg()
     launch = Launch(workspace_id=workspace_id, trigger=trigger, schedule_id=schedule_id,

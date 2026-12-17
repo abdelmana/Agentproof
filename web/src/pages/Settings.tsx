@@ -24,47 +24,47 @@ export default function Settings() {
   const p = d.portal as Record<string, number | boolean | string[]>
   return (
     <>
-      <PageHead title="Réglages" sub={<>Ces réglages se modifient dans <code>{d.config_path}</code>, puis redémarrez le portail. Les sites, tâches, agents et planifications se gèrent ici, dans le portail.</>} />
-      <Section title="Fournisseurs de modèles" aside={<span>Clés API dans .env, jamais dans le portail</span>}>
+      <PageHead title="Settings" sub={<>These settings are edited in <code>{d.config_path}</code>; restart the portal afterwards. Sites, tasks, agents and schedules are managed here, in the portal.</>} />
+      <Section title="Model providers" aside={<span>API keys in .env, never in the portal</span>}>
         <table className="table">
-          <thead><tr><th>Fournisseur</th><th>Type</th><th>Accès</th><th>État</th><th>Rôle</th></tr></thead>
+          <thead><tr><th>Provider</th><th>Type</th><th>Access</th><th>Status</th><th>Role</th></tr></thead>
           <tbody>{providers.data?.map((p) => {
             const c = d.providers[p.id] ?? {}
             return (
               <tr key={p.id}><td><b>{p.label}</b></td><td><code>{p.type}</code></td>
-                <td className="mono" style={{ fontSize: 12 }}>{c.aws_profile ? `profil ${c.aws_profile} · ${c.region ?? ''}` : c.base_url ?? (c.api_key_env ? `$${c.api_key_env}` : '—')}</td>
-                <td>{p.ok ? <span className="tag ink">prêt</span> : <span className="tag warn">{p.detail}</span>}</td>
-                <td>{[p.default && 'par défaut', p.judge && 'juge'].filter(Boolean).join(' · ') || '—'}</td></tr>)
+                <td className="mono" style={{ fontSize: 12 }}>{c.aws_profile ? `profile ${c.aws_profile} · ${c.region ?? ''}` : c.base_url ?? (c.api_key_env ? `$${c.api_key_env}` : '—')}</td>
+                <td>{p.ok ? <span className="tag ink">ready</span> : <span className="tag warn">{p.detail}</span>}</td>
+                <td>{[p.default && 'default', p.judge && 'judge'].filter(Boolean).join(' · ') || '—'}</td></tr>)
           })}</tbody>
         </table>
       </Section>
-      <Section title="Juge IA">
+      <Section title="Judge">
         <Rows rows={[
-          ['Actif', d.judge.enabled ? 'oui' : 'non'], ['Fournisseur', <code>{d.judge.provider}</code>], ['Modèle', <code>{d.judge.model_id}</code>],
-          ['Seuil de confiance', `${d.judge.min_confidence} % : en dessous, un « réussi » devient « à vérifier »`],
-          ['Tarif indicatif', `${d.judge.price_input_per_mtok} / ${d.judge.price_output_per_mtok} $ par million de tokens`],
+          ['Enabled', d.judge.enabled ? 'yes' : 'no'], ['Provider', <code>{d.judge.provider}</code>], ['Model', <code>{d.judge.model_id}</code>],
+          ['Confidence threshold', `${d.judge.min_confidence}%: below it, a “Success” becomes “Needs review”`],
+          ['Indicative price', `$${d.judge.price_input_per_mtok} / $${d.judge.price_output_per_mtok} per million tokens`],
         ]} />
       </Section>
-      <Section title="Budget et garde-fous">
+      <Section title="Budget and safeguards">
         <Rows rows={[
-          ['Budget par jour', fmtUsd(Number(p.daily_budget_usd), 0)], ['Budget par mois', fmtUsd(Number(p.monthly_budget_usd), 0)],
-          ['Confirmation au-delà de', `${fmtUsd(Number(p.confirm_above_usd))} par campagne`],
-          ['Durée maximale d’un essai', `${p.run_timeout_s} s`],
-          ['Sites tiers', `${p.domain_min_interval_s} s minimum entre deux essais · ${p.domain_daily_max} essais par 24 h et par domaine · robots.txt respecté`],
-          ['Domaines d’e-mail de test', (p.allowed_email_domains as string[]).join(', ')],
+          ['Daily budget', fmtUsd(Number(p.daily_budget_usd), 0)], ['Monthly budget', fmtUsd(Number(p.monthly_budget_usd), 0)],
+          ['Confirmation above', `${fmtUsd(Number(p.confirm_above_usd))} per campaign`],
+          ['Maximum run duration', `${p.run_timeout_s} s`],
+          ['Third-party sites', `${p.domain_min_interval_s} s minimum between two runs · ${p.domain_daily_max} runs per 24 h per domain · robots.txt respected`],
+          ['Test email domains', (p.allowed_email_domains as string[]).join(', ')],
         ]} />
       </Section>
-      <Section title="Exécution">
+      <Section title="Execution">
         <Rows rows={[
-          ['Étapes maximum par défaut', String(d.run.max_steps)], ['Délai par action', `${d.run.action_timeout_ms} ms`],
-          ['Navigateur', d.run.headless ? 'invisible (headless)' : 'visible'], ['Fenêtre', `${d.run.viewport_width} × ${d.run.viewport_height}`],
-          ['Vidéo', d.report.record_video ? 'enregistrée' : 'non'], ['Données du portail', <code>{d.data_dir}</code>],
+          ['Default maximum steps', String(d.run.max_steps)], ['Timeout per action', `${d.run.action_timeout_ms} ms`],
+          ['Browser', d.run.headless ? 'hidden (headless)' : 'visible'], ['Window', `${d.run.viewport_width} × ${d.run.viewport_height}`],
+          ['Video', d.report.record_video ? 'recorded' : 'no'], ['Portal data', <code>{d.data_dir}</code>],
         ]} />
       </Section>
-      <Section title="Anciens rapports">
-        <p className="soft" style={{ marginBottom: 'var(--s3)', maxWidth: '70ch' }}>Importe les campagnes lancées en ligne de commande (dossier <code>rapports/</code>) avec leurs vidéos et captures. Les campagnes déjà importées sont ignorées.</p>
-        <button className="btn" onClick={() => imp.mutate()} disabled={imp.isPending}><Download aria-hidden /> {imp.isPending ? 'Import…' : 'Importer les rapports'}</button>
-        {imp.data && <div style={{ marginTop: 'var(--s3)' }}><Note>{imp.data.campaigns} campagne(s) et {imp.data.runs} essai(s) importés.</Note></div>}
+      <Section title="Legacy reports">
+        <p className="soft" style={{ marginBottom: 'var(--s3)', maxWidth: '70ch' }}>Imports the campaigns launched from the command line (<code>rapports/</code> folder) with their videos and screenshots. Campaigns already imported are skipped.</p>
+        <button className="btn" onClick={() => imp.mutate()} disabled={imp.isPending}><Download aria-hidden /> {imp.isPending ? 'Importing…' : 'Import reports'}</button>
+        {imp.data && <div style={{ marginTop: 'var(--s3)' }}><Note>{imp.data.campaigns} campaign{imp.data.campaigns === 1 ? '' : 's'} and {imp.data.runs} run{imp.data.runs === 1 ? '' : 's'} imported.</Note></div>}
         <ErrorNote error={imp.error} />
       </Section>
     </>

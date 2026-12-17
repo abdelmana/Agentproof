@@ -3,10 +3,10 @@ import { useSearchParams } from 'react-router-dom'
 import { useAgents, useSites, type StatFilters } from '../api/hooks'
 
 const PERIODS = [
-  { days: 7, label: '7 jours' }, { days: 30, label: '30 jours' }, { days: 90, label: '90 jours' }, { days: 0, label: 'Tout' },
+  { days: 7, label: '7 days' }, { days: 30, label: '30 days' }, { days: 90, label: '90 days' }, { days: 0, label: 'All' },
 ]
 
-/** Filtres lus et écrits dans l'URL : la vue reste partageable. */
+/** Filters read from and written to the URL: the view stays shareable. */
 export function useStatFilters(defaults: Partial<StatFilters> = {}): [StatFilters, (patch: Partial<StatFilters>) => void] {
   const [params, setParams] = useSearchParams()
   const num = (k: string) => (params.get(k) ? Number(params.get(k)) : undefined)
@@ -34,9 +34,9 @@ export function FilterBar({ f, set, site = true, agent = true }: {
   const sites = useSites()
   const agents = useAgents()
   return (
-    <div className="filters" role="group" aria-label="Filtres">
+    <div className="filters" role="group" aria-label="Filters">
       <div className="field">
-        <span className="label" id="period-l">Période</span>
+        <span className="label" id="period-l">Period</span>
         <div className="segmented" role="group" aria-labelledby="period-l">
           {PERIODS.map((p) => (
             <button key={p.days} type="button" aria-pressed={f.days === p.days} onClick={() => set({ days: p.days })}>{p.label}</button>
@@ -47,7 +47,7 @@ export function FilterBar({ f, set, site = true, agent = true }: {
         <div className="field">
           <label htmlFor="f-site">Site</label>
           <select id="f-site" className="select" value={f.site_id ?? ''} onChange={(e) => set({ site_id: e.target.value ? Number(e.target.value) : undefined })}>
-            <option value="">Tous les sites</option>
+            <option value="">All sites</option>
             {sites.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </div>
@@ -56,14 +56,14 @@ export function FilterBar({ f, set, site = true, agent = true }: {
         <div className="field">
           <label htmlFor="f-agent">Agent</label>
           <select id="f-agent" className="select" value={f.agent_id ?? ''} onChange={(e) => set({ agent_id: e.target.value ? Number(e.target.value) : undefined })}>
-            <option value="">Tous les agents</option>
+            <option value="">All agents</option>
             {agents.data?.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         </div>
       )}
       <label className="check" style={{ alignSelf: 'center', marginTop: 18 }}>
         <input type="checkbox" checked={!!f.exclude_demo} onChange={(e) => set({ exclude_demo: e.target.checked })} />
-        Exclure la boutique démo
+        Exclude the demo shop
       </label>
     </div>
   )

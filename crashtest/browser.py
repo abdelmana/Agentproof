@@ -1,8 +1,8 @@
-"""Observation de la page (éléments interactifs, texte, capture) et exécution des actions."""
+"""Page observation (interactive elements, text, screenshot) and action execution."""
 import re
 
-# Numérote les éléments interactifs visibles (attribut data-ct-id) et décrit la page
-# comme la voit un agent : rôle, nom accessible, position, recouvrement.
+# Numbers the visible interactive elements (data-ct-id attribute) and describes the page
+# the way an agent sees it: role, accessible name, position, overlap.
 EXTRACT_JS = r"""
 (maxText) => {
   const INTERACTIVE_ROLES = new Set(["button", "link", "checkbox", "radio", "tab", "menuitem", "option",
@@ -98,7 +98,7 @@ EXTRACT_JS = r"""
   }
 
   const text = (document.body.innerText || "").replace(/\n{2,}/g, "\n").slice(0, maxText);
-  const captcha = /captcha|je ne suis pas un robot|vérification de sécurité|i'm not a robot/i.test(text)
+  const captcha = /captcha|security check|i'm not a robot|i am not a robot|je ne suis pas un robot|vérification de sécurité/i.test(text)
     || !!document.querySelector('iframe[src*="recaptcha"], iframe[src*="hcaptcha"], iframe[src*="turnstile"]');
   return { elements, overlays, captcha, text };
 }
@@ -126,7 +126,7 @@ END_CARD_JS = """([title, details, ok]) => {
 }"""
 
 
-# Surligne une citation du juge dans la page (comparaison sans tenir compte des espaces ni de la casse).
+# Highlights a judge quote in the page (comparison ignores whitespace and case).
 PROOF_JS = r"""(quote) => {
   const norm = (s) => s.toLowerCase().replace(/[’‘`´]/g, "'").replace(/[«»“”]/g, '"');
   const q = norm(quote).replace(/\s+/g, " ").trim();
@@ -175,7 +175,7 @@ PROOF_JS = r"""(quote) => {
 
 
 def capture_proof(page, quote, path, quality):
-    """Capture la page avec la citation surlignée. Renvoie True si la citation a été retrouvée à l'écran."""
+    """Screenshots the page with the quote highlighted. Returns True if the quote was found on screen."""
     try:
         if not page.evaluate(PROOF_JS, quote):
             return False
@@ -188,7 +188,7 @@ def capture_proof(page, quote, path, quality):
 
 
 def show_end_card(page, title, details, ok, seconds):
-    """Affiche le verdict en haut de la page pour qu'il apparaisse à la fin de la vidéo."""
+    """Shows the verdict at the top of the page so it appears at the end of the video."""
     if seconds <= 0:
         return
     try:
@@ -199,7 +199,7 @@ def show_end_card(page, title, details, ok, seconds):
 
 
 def settle(page):
-    """Laisse la page se stabiliser après une action ou une navigation."""
+    """Lets the page settle after an action or a navigation."""
     try:
         page.wait_for_load_state("domcontentloaded", timeout=5000)
     except Exception:
@@ -226,117 +226,141 @@ def _describe(e):
     if e["role"]:
         parts.append(f"role={e['role']}")
     if not e["semantic"]:
-        parts.append("(cliquable, sans rôle)")
-    parts.append(f'nom="{e["name"]}"')
+        parts.append("(clickable, no role)")
+    parts.append(f'name="{e["name"]}"')
     if e["text"] and e["text"] != e["name"]:
-        parts.append(f'texte="{e["text"]}"')
+        parts.append(f'text="{e["text"]}"')
     if e["type"] == "date":
-        parts.append("(format AAAA-MM-JJ)")
+        parts.append("(format YYYY-MM-DD)")
     if e["min"]:
         parts.append(f"min={e['min']}")
     if e["value"]:
-        parts.append(f'valeur="{e["value"]}"')
+        parts.append(f'value="{e["value"]}"')
     if e["placeholder"] and e["placeholder"] != e["name"]:
-        parts.append(f'indication="{e["placeholder"]}"')
+        parts.append(f'hint="{e["placeholder"]}"')
     if e["checked"] is not None:
-        parts.append("coché" if e["checked"] else "non coché")
+        parts.append("checked" if e["checked"] else "unchecked")
     if e["options"]:
         parts.append("options=" + " | ".join(e["options"]))
-    parts.append(f"pos=({e['x']},{e['y']}) taille={e['w']}x{e['h']}")
+    parts.append(f"pos=({e['x']},{e['y']}) size={e['w']}x{e['h']}")
     if not e["inViewport"]:
-        parts.append("[hors écran]")
+        parts.append("[off-screen]")
     if e["covered"]:
-        parts.append("[RECOUVERT par un autre élément]")
+        parts.append("[COVERED by another element]")
     return " ".join(parts)
+
+
+OBSERVATION_MARK = "=== OBSERVATION ==="   # agent._compact_history relies on it (line 2 = URL)
 
 
 def format_observation(obs):
     lines = [
-        "=== OBSERVATION ===",
-        f"URL : {obs['url']}",
-        f"Titre : {obs['title']}",
+        OBSERVATION_MARK,
+        f"URL: {obs['url']}",
+        f"Title: {obs['title']}",
         "",
-        "Éléments interactifs :",
+        "Interactive elements:",
     ]
-    lines += [_describe(e) for e in obs["elements"]] or ["(aucun)"]
-    lines += ["", "Texte visible :", obs["text"]]
+    lines += [_describe(e) for e in obs["elements"]] or ["(none)"]
+    lines += ["", "Visible text:", obs["text"]]
     return "\n".join(lines)
 
 
-DETAIL_MARK = "\n[détail] "   # le portail affiche la suite dans un dépliant
+DETAIL_MARK = "\n[detail] "   # the portal shows what follows in a collapsible block (legacy runs: "\n[détail] ")
 
 
 def _element_name(snippet):
     tag = re.search(r"<(\w+)", snippet)
     cls = re.search(r'class="([^"]+)"', snippet)
     if not tag:
-        return "un autre élément"
+        return "another element"
     return f"{tag.group(1)}.{cls.group(1).split()[0]}" if cls else tag.group(1)
 
 
 def _short_error(exc):
-    """Message en français pour l'agent et le portail, suivi du détail technique brut."""
+    """Plain message for the agent and the portal, followed by the raw technical detail."""
     lines = [l.strip() for l in str(exc).splitlines() if l.strip()]
     first = lines[0] if lines else type(exc).__name__
     raw = " ".join(lines[:3])[:300]
     blocker = next((l for l in lines if "intercepts pointer events" in l), None)
     if blocker:
-        message = f"Échec : un autre élément recouvre la cible et intercepte le clic ({_element_name(blocker)})."
+        message = f"Failed: another element covers the target and intercepts the click ({_element_name(blocker)})."
     elif isinstance(exc, LookupError):
-        return f"Échec : {first}."
+        return f"Failed: {first}."
     elif "Timeout" in first:
-        message = "Échec : l'élément n'a pas répondu à temps (il est peut-être masqué, désactivé ou recouvert)."
+        message = "Failed: the element did not respond in time (it may be hidden, disabled or covered)."
     elif "Malformed value" in raw or "Cannot type" in raw:
-        message = "Échec : la valeur saisie n'a pas le format attendu par ce champ."
+        message = "Failed: the value entered does not have the format this field expects."
     elif "not an <input>" in raw or "not an input" in raw:
-        message = "Échec : cet élément n'est pas un champ de saisie."
+        message = "Failed: this element is not an input field."
     else:
-        message = "Échec technique lors de l'action."
+        message = "Technical failure during the action."
     return f"{message}{DETAIL_MARK}{raw}"
 
 
+# Action names: the English tools, plus the legacy French names (old stored runs, older prompts).
+ACTIONS = {
+    "click": "click", "cliquer": "click",
+    "type": "type", "saisir": "type",
+    "select_option": "select_option", "choisir_option": "select_option",
+    "scroll": "scroll", "defiler": "scroll",
+    "wait": "wait", "attendre": "wait",
+    "go_back": "go_back", "page_precedente": "go_back",
+}
+
+
+def _arg(args, *names, default=None):
+    """First parameter present among `names` (English name first, legacy French name as fallback)."""
+    for name in names:
+        if args.get(name) is not None:
+            return args[name]
+    return default
+
+
 def execute(page, action, args, timeout_ms, highlight=True):
-    """Exécute une action de l'agent. Renvoie (message, erreur?)."""
+    """Runs an agent action. Returns (message, is_error)."""
     def locate():
         loc = page.locator(f'[data-ct-id="{int(args["element"])}"]')
         if loc.count() == 0:
-            raise LookupError(f"élément [{args['element']}] introuvable (la page a peut-être changé)")
+            raise LookupError(f"element [{args['element']}] not found (the page may have changed)")
         loc = loc.first
-        # Amène l'élément à l'écran (et le signale) pour que la vidéo montre l'action.
+        # Brings the element on screen (and flags it) so the video shows the action.
         loc.scroll_into_view_if_needed(timeout=timeout_ms)
         if highlight:
             loc.evaluate(HIGHLIGHT_JS)
             page.wait_for_timeout(350)
         return loc
 
+    kind = ACTIONS.get(action)
     try:
-        if action == "cliquer":
+        if kind == "click":
             locate().click(timeout=timeout_ms)
-            message = "Clic effectué."
-        elif action == "saisir":
+            message = "Clicked."
+        elif kind == "type":
             loc = locate()
-            loc.fill(str(args.get("texte", "")), timeout=timeout_ms)
-            if args.get("valider"):
+            loc.fill(str(_arg(args, "text", "texte", default="")), timeout=timeout_ms)
+            if _arg(args, "submit", "valider"):
                 loc.press("Enter", timeout=timeout_ms)
-            message = "Texte saisi."
-        elif action == "choisir_option":
+            message = "Text entered."
+        elif kind == "select_option":
             loc = locate()
             try:
                 loc.select_option(label=str(args["option"]), timeout=timeout_ms)
             except Exception:
                 loc.select_option(value=str(args["option"]), timeout=timeout_ms)
-            message = "Option choisie."
-        elif action == "defiler":
-            page.mouse.wheel(0, -600 if args.get("direction") == "haut" else 600)
-            message = "Page défilée."
-        elif action == "attendre":
-            page.wait_for_timeout(min(float(args.get("secondes", 1)), 5) * 1000)
-            message = "Attente terminée."
-        elif action == "page_precedente":
+            message = "Option selected."
+        elif kind == "scroll":
+            up = str(args.get("direction", "")).strip().lower() in ("up", "haut")
+            page.mouse.wheel(0, -600 if up else 600)
+            message = "Page scrolled."
+        elif kind == "wait":
+            page.wait_for_timeout(min(float(_arg(args, "seconds", "secondes", default=1)), 5) * 1000)
+            message = "Wait finished."
+        elif kind == "go_back":
             page.go_back(timeout=timeout_ms * 3)
-            message = "Retour à la page précédente."
+            message = "Went back to the previous page."
         else:
-            return f"Action inconnue : {action}", True
+            return f"Unknown action: {action}", True
     except Exception as exc:
         settle(page)
         return _short_error(exc), True
@@ -352,7 +376,7 @@ def page_text(page, max_chars):
 
 
 def check_success(page, task, text):
-    """Vérifie les critères fixes de la tâche sur la page finale. Renvoie (None, {}) s'il n'y en a pas."""
+    """Checks the task's fixed criteria on the final page. Returns (None, {}) if there are none."""
     if not task["success_url_contains"] and not task["success_text_contains"]:
         return None, {}
     missing = [t for t in task["success_text_contains"] if t.strip().lower() not in text.lower()]

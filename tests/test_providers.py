@@ -9,13 +9,13 @@ from crashtest.providers import (AnthropicProvider, OpenAIProvider, ProviderErro
 
 IMG = b"\xff\xd8\xff\xe0fakejpeg"
 HISTORY = [
-    {"role": "user", "content": [{"text": "TÂCHE : acheter"}, {"image": {"format": "jpeg", "source": {"bytes": IMG}}}]},
-    {"role": "assistant", "content": [{"text": "Je clique."},
-                                      {"toolUse": {"toolUseId": "t1", "name": "cliquer", "input": {"element": 2}}}]},
-    {"role": "user", "content": [{"toolResult": {"toolUseId": "t1", "content": [{"text": "Échec"}], "status": "error"}},
+    {"role": "user", "content": [{"text": "TASK: buy"}, {"image": {"format": "jpeg", "source": {"bytes": IMG}}}]},
+    {"role": "assistant", "content": [{"text": "Clicking."},
+                                      {"toolUse": {"toolUseId": "t1", "name": "click", "input": {"element": 2}}}]},
+    {"role": "user", "content": [{"toolResult": {"toolUseId": "t1", "content": [{"text": "Failed"}], "status": "error"}},
                                  {"text": "=== OBSERVATION ==="}]},
 ]
-TOOLS = [{"name": "cliquer", "description": "Cliquer", "schema": {"type": "object", "properties": {}}}]
+TOOLS = [{"name": "click", "description": "Click", "schema": {"type": "object", "properties": {}}}]
 
 
 def test_to_anthropic_messages_maps_every_block():
@@ -23,7 +23,7 @@ def test_to_anthropic_messages_maps_every_block():
     user, assistant, result = out
     assert user["content"][1] == {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
                                                             "data": "/9j/4GZha2VqcGVn"}}
-    assert assistant["content"][1] == {"type": "tool_use", "id": "t1", "name": "cliquer", "input": {"element": 2}}
+    assert assistant["content"][1] == {"type": "tool_use", "id": "t1", "name": "click", "input": {"element": 2}}
     assert result["content"][0]["type"] == "tool_result"          # tool results come first in the user turn
     assert result["content"][0]["is_error"] is True
 
@@ -38,8 +38,8 @@ def test_to_openai_messages_emits_tool_messages():
     out = to_openai_messages("SYS", HISTORY)
     assert out[0] == {"role": "system", "content": "SYS"}
     assert out[1]["content"][1]["image_url"]["url"].startswith("data:image/jpeg;base64,")
-    assert out[2]["tool_calls"][0]["function"] == {"name": "cliquer", "arguments": '{"element": 2}'}
-    assert out[3] == {"role": "tool", "tool_call_id": "t1", "content": "Échec"}
+    assert out[2]["tool_calls"][0]["function"] == {"name": "click", "arguments": '{"element": 2}'}
+    assert out[3] == {"role": "tool", "tool_call_id": "t1", "content": "Failed"}
     assert out[4]["role"] == "user"
 
 
@@ -56,7 +56,7 @@ class FakeAnthropicClient:
 
 
 def test_anthropic_chat_parses_tool_use_and_cached_usage():
-    response = NS(content=[NS(type="text", text="ok"), NS(type="tool_use", id="tu", name="cliquer", input={"element": 1})],
+    response = NS(content=[NS(type="text", text="ok"), NS(type="tool_use", id="tu", name="click", input={"element": 1})],
                   usage=NS(input_tokens=100, output_tokens=20, cache_creation_input_tokens=1000, cache_read_input_tokens=10000),
                   stop_reason="tool_use")
     provider = AnthropicProvider("anthropic", {"type": "anthropic"})
@@ -65,13 +65,13 @@ def test_anthropic_chat_parses_tool_use_and_cached_usage():
     params = provider._client.calls[0]
     assert params["fallbacks"] == "default" and params["betas"] == ["server-side-fallback-2026-07-01"]
     assert params["cache_control"] == {"type": "ephemeral"} and params["max_tokens"] == 16000
-    assert result.tool_calls[0].name == "cliquer" and result.tool_calls[0].input == {"element": 1}
+    assert result.tool_calls[0].name == "click" and result.tool_calls[0].input == {"element": 1}
     assert result.usage == {"input": 100 + 1250 + 1000, "output": 20}
     assert result.assistant["raw"] is response.content and provider.append_only
 
 
 def test_openai_chat_parses_tool_calls_and_bad_json():
-    call = NS(id="c1", function=NS(name="saisir", arguments="{not json"))
+    call = NS(id="c1", function=NS(name="type", arguments="{not json"))
     response = NS(choices=[NS(message=NS(content=None, tool_calls=[call]), finish_reason="tool_calls")],
                   usage=NS(prompt_tokens=50, completion_tokens=7))
     provider = OpenAIProvider("openai", {"type": "openai"})

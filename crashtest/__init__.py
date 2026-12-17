@@ -1,1 +1,1 @@
-"""Crash-test d'agents IA."""
+"""AI agent crash-test."""

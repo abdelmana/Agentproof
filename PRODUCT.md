@@ -37,7 +37,7 @@ Les outils voisins (Cloudflare « Is It Agent Ready? », catégorie Agentic Brow
 - Réglages globaux (accès AWS, juge, paramètres d'exécution, rapport) dans `config.toml` ; les données du portail (sites, tâches, agents, planifications, exécutions) en base.
 - Accès modèle : fournisseurs déclarés dans `config.toml` (Anthropic, AWS Bedrock, OpenAI, points d'accès compatibles OpenAI) ; les clés restent dans `.env`. Les essais coûtent de l'argent (ordre de 0,20 $ par essai) : le coût doit rester visible.
 - Une exécution dure de 20 s à quelques minutes ; les essais passent par une file et s'exécutent un par un.
-- Interface en français.
+- Interface in English.
 - Non décidé : authentification, multi-comptes, hébergement, tarification.
 
 ## Evidence on Hand

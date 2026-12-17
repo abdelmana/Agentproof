@@ -10,7 +10,7 @@ from ..deps import get_or_404, workspace_id
 from ..models import Issue, Proof, Run, Site, Step
 from ..supervisor import supervisor
 
-router = APIRouter(tags=["essais"])
+router = APIRouter(tags=["runs"])
 
 
 class ReviewIn(BaseModel):
@@ -88,7 +88,7 @@ def run_steps(run_id: int, after: int = 0, session=Depends(get_session), ws=Depe
 def cancel_run(run_id: int, session=Depends(get_session), ws=Depends(workspace_id)):
     run = get_or_404(session, Run, run_id, ws)
     if run.status == "queued":
-        run.status, run.verdict_code, run.verdict_label, run.finished_at = "canceled", "annule", "Annulé", utcnow()
+        run.status, run.verdict_code, run.verdict_label, run.finished_at = "canceled", "annule", catalog.VERDICTS["annule"], utcnow()
     elif run.status == "running":
         run.cancel_requested, run.cancel_requested_at = True, utcnow()
     launching.refresh_launch_status(session, run.launch_id)
@@ -109,15 +109,15 @@ def retry_run(run_id: int, session=Depends(get_session), ws=Depends(workspace_id
 
 @router.post("/runs/{run_id}/review")
 def review_run(run_id: int, body: ReviewIn, session=Depends(get_session), ws=Depends(workspace_id)):
-    """Revue humaine d'un essai « À vérifier » : il devient Réussi ou Échec et compte dans le score."""
+    """Human review of a "Needs review" run: it becomes Success or Failed and counts in the score."""
     run = get_or_404(session, Run, run_id, ws)
     if run.status != "done":
-        raise HTTPException(400, "Seul un essai terminé peut être revu.")
+        raise HTTPException(400, "Only a finished run can be reviewed.")
     run.verdict_code = "reussi" if body.verdict == "reussi" else "echec_revu"
     run.verdict_label = catalog.VERDICTS[run.verdict_code]
     run.success, run.verdict_by = body.verdict == "reussi", "humain"
     if body.note:
-        run.judge_note = (run.judge_note + "\n" if run.judge_note else "") + f"Revue humaine : {body.note}"
+        run.judge_note = (run.judge_note + "\n" if run.judge_note else "") + f"Human review: {body.note}"
     return serial.run_summary(run)
 
 
@@ -125,7 +125,7 @@ def review_run(run_id: int, body: ReviewIn, session=Depends(get_session), ws=Dep
 def delete_run(run_id: int, session=Depends(get_session), ws=Depends(workspace_id)):
     run = get_or_404(session, Run, run_id, ws)
     if run.status == "running":
-        raise HTTPException(400, "Annulez l'essai avant de le supprimer.")
+        raise HTTPException(400, "Cancel the run before deleting it.")
     for model in (Step, Proof, Issue):
         for obj in session.scalars(select(model).where(model.run_id == run_id)).all():
             session.delete(obj)

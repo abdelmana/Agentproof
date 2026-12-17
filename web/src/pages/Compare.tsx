@@ -10,6 +10,8 @@ import { fmtDuration, fmtPct, fmtUsd } from '../lib/format'
 import { usePresentation } from '../lib/presentation'
 import { VerdictMark, verdictMeta } from '../lib/verdict'
 
+const RELIABILITY_LABEL: Record<string, string> = { indicatif: 'indicative', fiable: 'reliable', publiable: 'publishable' }
+
 function SideBySide({ ids }: { ids: number[] }) {
   const a = useRun(ids[0])
   const b = useRun(ids[1])
@@ -23,14 +25,14 @@ function SideBySide({ ids }: { ids: number[] }) {
   }
   return (
     <div style={{ display: 'grid', gap: 'var(--s3)' }}>
-      <button className="btn primary" style={{ justifySelf: 'start' }} onClick={toggle}>{playing ? <Pause aria-hidden /> : <Play aria-hidden />} {playing ? 'Pause' : 'Rejouer côte à côte'}</button>
+      <button className="btn primary" style={{ justifySelf: 'start' }} onClick={toggle}>{playing ? <Pause aria-hidden /> : <Play aria-hidden />} {playing ? 'Pause' : 'Replay side by side'}</button>
       <div className="grid-12">
         {[a, b].map((q, i) => q.data && (
           <figure key={i} className="span-6" style={{ margin: 0, display: 'grid', gap: 'var(--s2)' }}>
             <div className="row"><AgentPlate agent={{ name: q.data.agent, model_id: q.data.model_id, provider: q.data.provider, perception: q.data.perception }} /><VerdictMark code={q.data.verdict_code} /></div>
             {q.data.video ? <div className={q.data.site_kind === 'demo' ? '' : 'third-media'}><video ref={refs[i]} src={q.data.video} poster={q.data.final_capture ?? undefined} muted preload="metadata" onEnded={() => setPlaying(false)} style={{ width: '100%', aspectRatio: '16 / 10', background: '#000', border: '1px solid var(--ink)' }} /></div>
-              : <p className="muted">Pas de vidéo.</p>}
-            <figcaption style={{ fontSize: 'var(--fs-xs)' }}><Link to={`/essais/${q.data.id}`}>Ouvrir la preuve de cet essai</Link> · {q.data.n_steps} étapes · {fmtDuration(q.data.duration_s)}</figcaption>
+              : <p className="muted">No video.</p>}
+            <figcaption style={{ fontSize: 'var(--fs-xs)' }}><Link to={`/runs/${q.data.id}`}>Open this run's proof</Link> · {q.data.n_steps} step{q.data.n_steps === 1 ? '' : 's'} · {fmtDuration(q.data.duration_s)}</figcaption>
           </figure>
         ))}
       </div>
@@ -64,18 +66,18 @@ export default function Compare() {
 
   return (
     <>
-      <PageHead title="Comparer les agents" sub="Même site, même tâche : chaque colonne est un agent. Toutes les valeurs ouvrent les essais concernés." />
+      <PageHead title="Compare agents" sub="Same site, same task: each column is an agent. Every value opens the matching runs." />
       <FilterBar f={f} set={set} site={false} agent={false} />
       <div className="field" style={{ maxWidth: 520, marginBottom: 'var(--s5)' }}>
-        <label htmlFor="c-task">Tâche</label>
+        <label htmlFor="c-task">Task</label>
         <select id="c-task" className="select" value={taskId ?? ''} onChange={(e) => set({ task_id: Number(e.target.value) })}>
           {tasks.data?.map((t) => <option key={t.id} value={t.id}>{t.site} · {t.name}</option>)}
         </select>
       </div>
 
-      {matrix.isLoading ? <Loading /> : !cols.length ? <Empty title="Aucun essai pour cette tâche sur la période">Lancez cette tâche avec plusieurs agents pour les comparer.</Empty> : (
+      {matrix.isLoading ? <Loading /> : !cols.length ? <Empty title="No runs for this task in this period">Launch this task with several agents to compare them.</Empty> : (
         <>
-          <Section title="Face à face">
+          <Section title="Head to head">
             <div className="table-wrap">
               <table className="table" style={{ fontSize: 'var(--fs-md)', tableLayout: 'fixed' }}>
                 <thead><tr><th style={{ width: 200 }} />{cols.map((c) => { const a = agentOf(c.key); return (
@@ -83,17 +85,17 @@ export default function Compare() {
                     {a ? <AgentPlate agent={a} stacked /> : c.label}
                   </th>) })}</tr></thead>
                 <tbody>
-                  <tr><th scope="row">Taux de réussite</th>{cols.map((c) => { const x = cells.find((y) => y.col === c.key)!; return <td key={c.key}><Link to={`/essais?task_id=${taskId}&agent_id=${c.key}`} style={{ fontSize: 'var(--fs-2xl)', fontWeight: 650, fontStretch: '78%', textDecoration: 'none' }}>{fmtPct(x.rate)}</Link><div><Reliability value={x.reliability} n={x.valid} /></div></td> })}</tr>
-                  <tr><th scope="row">Médiane d'étapes</th>{cols.map((c) => <td key={c.key} className="num" style={{ textAlign: 'left' }}>{cells.find((y) => y.col === c.key)?.median_steps ?? '—'}</td>)}</tr>
-                  <tr><th scope="row">Durée moyenne</th>{cols.map((c) => <td key={c.key} className="num" style={{ textAlign: 'left' }}>{fmtDuration(cells.find((y) => y.col === c.key)?.avg_duration)}</td>)}</tr>
-                  {!on && <tr><th scope="row">Coût par réussite</th>{cols.map((c) => <td key={c.key} className="num" style={{ textAlign: 'left' }}>{fmtUsd(cells.find((y) => y.col === c.key)?.cost_per_success)}</td>)}</tr>}
-                  <tr><th scope="row">Échec dominant</th>{cols.map((c) => { const d = cells.find((y) => y.col === c.key)?.dominant_failure; return <td key={c.key} className="wrap">{d ? <VerdictMark code={d} label={verdictMeta(d)?.short} /> : <span className="muted">aucun</span>}</td> })}</tr>
+                  <tr><th scope="row">Success rate</th>{cols.map((c) => { const x = cells.find((y) => y.col === c.key)!; return <td key={c.key}><Link to={`/runs?task_id=${taskId}&agent_id=${c.key}`} style={{ fontSize: 'var(--fs-2xl)', fontWeight: 650, fontStretch: '78%', textDecoration: 'none' }}>{fmtPct(x.rate)}</Link><div><Reliability value={x.reliability} n={x.valid} /></div></td> })}</tr>
+                  <tr><th scope="row">Median steps</th>{cols.map((c) => <td key={c.key} className="num" style={{ textAlign: 'left' }}>{cells.find((y) => y.col === c.key)?.median_steps ?? '—'}</td>)}</tr>
+                  <tr><th scope="row">Average duration</th>{cols.map((c) => <td key={c.key} className="num" style={{ textAlign: 'left' }}>{fmtDuration(cells.find((y) => y.col === c.key)?.avg_duration)}</td>)}</tr>
+                  {!on && <tr><th scope="row">Cost per success</th>{cols.map((c) => <td key={c.key} className="num" style={{ textAlign: 'left' }}>{fmtUsd(cells.find((y) => y.col === c.key)?.cost_per_success)}</td>)}</tr>}
+                  <tr><th scope="row">Main failure</th>{cols.map((c) => { const d = cells.find((y) => y.col === c.key)?.dominant_failure; return <td key={c.key} className="wrap">{d ? <VerdictMark code={d} label={verdictMeta(d)?.short} /> : <span className="muted">none</span>}</td> })}</tr>
                 </tbody>
               </table>
             </div>
           </Section>
           {pair.length === 2 && (
-            <Section title="Rejouer côte à côte" aside={<span>Dernier essai de chaque agent</span>}>
+            <Section title="Replay side by side" aside={<span>Latest run of each agent</span>}>
               <SideBySide ids={pair} />
             </Section>
           )}
@@ -101,14 +103,14 @@ export default function Compare() {
       )}
 
       {matrix.data && matrix.data.rows.length > 0 && (
-        <Section title="Toutes les tâches × tous les agents">
-          <HeatMatrix legend="Taux de réussite" max={100}
+        <Section title="All tasks × all agents">
+          <HeatMatrix legend="Success rate" max={100}
             rows={matrix.data.rows.map((r) => { const t = tasks.data?.find((x) => x.id === r.key); const text = t ? `${t.site} · ${t.name}` : r.label
               return { key: r.key, label: t ? <span><span className="muted" style={{ fontWeight: 500 }}>{t.site}</span><br />{t.name}</span> : r.label, text } })}
             cols={matrix.data.cols.map((c) => ({ key: c.key, label: c.label }))}
-            cells={matrix.data.cells.map((c) => ({ row: c.row, col: c.col, value: c.rate, label: c.rate === null ? 'n/a' : `${Math.round(c.rate)} % · n=${c.valid}`,
-              detail: <><div className="tt-row"><b>{c.rate === null ? '—' : `${Math.round(c.rate)} %`}</b><span>sur {c.valid} essai(s) valide(s)</span></div><div className="tt-row"><span>{c.reliability}</span></div></>,
-              href: `/essais?task_id=${c.row}&agent_id=${c.col}` }))} />
+            cells={matrix.data.cells.map((c) => ({ row: c.row, col: c.col, value: c.rate, label: c.rate === null ? 'n/a' : `${Math.round(c.rate)}% · n=${c.valid}`,
+              detail: <><div className="tt-row"><b>{c.rate === null ? '—' : `${Math.round(c.rate)}%`}</b><span>over {c.valid} valid run{c.valid === 1 ? '' : 's'}</span></div><div className="tt-row"><span>{RELIABILITY_LABEL[c.reliability] ?? c.reliability}</span></div></>,
+              href: `/runs?task_id=${c.row}&agent_id=${c.col}` }))} />
         </Section>
       )}
     </>

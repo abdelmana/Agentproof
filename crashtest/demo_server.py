@@ -1,4 +1,4 @@
-"""Serveur HTTP local du faux site. Sert demo_site/ et génère /traps.js depuis la config."""
+"""Local HTTP server for the fake shop. Serves demo_site/ and generates /traps.js from the config."""
 import functools
 import json
 import threading
@@ -31,9 +31,9 @@ class _Handler(SimpleHTTPRequestHandler):
 
 
 def start(cfg, traps=None):
-    """Démarre le serveur dans un thread et le renvoie (appeler .shutdown() pour l'arrêter).
+    """Starts the server in a thread and returns it (call .shutdown() to stop it).
 
-    `traps` remplace les pièges de la config (le portail passe ceux du site démo enregistré).
+    `traps` overrides the config's traps (the portal passes those of the saved demo site).
     """
     demo = cfg["demo_site"]
     handler = type("Handler", (_Handler,), {"traps": dict(demo["traps"] if traps is None else traps)})
@@ -41,6 +41,6 @@ def start(cfg, traps=None):
     try:
         server = ThreadingHTTPServer((demo["host"], int(demo["port"])), handler)
     except OSError as exc:
-        raise RuntimeError(f"Impossible d'ouvrir le port {demo['port']} : {exc}. Changez [demo_site] port.") from exc
+        raise RuntimeError(f"Cannot open port {demo['port']}: {exc}. Change [demo_site] port.") from exc
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server

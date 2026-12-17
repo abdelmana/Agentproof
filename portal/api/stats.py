@@ -4,7 +4,7 @@ from .. import serial, stats
 from ..db import get_session
 from ..deps import workspace_id
 
-router = APIRouter(prefix="/stats", tags=["analyses"])
+router = APIRouter(prefix="/stats", tags=["analytics"])
 
 
 def filters(days: int = 30, site_id: int | None = None, agent_id: int | None = None, task_id: int | None = None,
@@ -21,7 +21,7 @@ def overview(f=Depends(filters), session=Depends(get_session), ws=Depends(worksp
 @router.get("/breakdown")
 def breakdown(dimension: str = "agent", f=Depends(filters), session=Depends(get_session), ws=Depends(workspace_id)):
     if dimension not in stats.DIMENSIONS:
-        raise HTTPException(422, "Dimension inconnue")
+        raise HTTPException(422, "Unknown dimension")
     return stats.breakdown(session, ws, dimension, **f)
 
 
@@ -29,7 +29,7 @@ def breakdown(dimension: str = "agent", f=Depends(filters), session=Depends(get_
 def timeseries(bucket: str = "day", group_by: str | None = None, f=Depends(filters), session=Depends(get_session),
                ws=Depends(workspace_id)):
     if group_by and group_by not in stats.DIMENSIONS:
-        raise HTTPException(422, "Regroupement inconnu")
+        raise HTTPException(422, "Unknown grouping")
     return stats.timeseries(session, ws, bucket, group_by, **f)
 
 

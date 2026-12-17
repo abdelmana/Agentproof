@@ -69,15 +69,15 @@ def create_site(body: SiteIn, session=Depends(get_session), ws=Depends(workspace
 
 @router.post("/sites/check")
 def check_site(body: CheckIn):
-    """Vérifie que le site répond et récupère son titre (pour pré-remplir le nom)."""
+    """Checks that the site responds and fetches its title (to prefill the name)."""
     url = _normalize(body.url)
     if url == "{demo_url}":
         url = settings.cfg()["demo_url"]
     try:
         r = httpx.get(url, timeout=10, follow_redirects=True,
-                      headers={"User-Agent": "Mozilla/5.0 (crash-test agents IA ; vérification)"})
+                      headers={"User-Agent": "Mozilla/5.0 (AI agent crash-test; check)"})
     except httpx.HTTPError as exc:
-        return {"ok": False, "url": url, "error": f"Le site ne répond pas : {type(exc).__name__}"}
+        return {"ok": False, "url": url, "error": f"The site does not respond: {type(exc).__name__}"}
     title = ""
     match = re.search(r"<title[^>]*>(.*?)</title>", r.text[:200000], re.I | re.S)
     if match:
@@ -106,9 +106,9 @@ def update_site(site_id: int, body: SitePatch, session=Depends(get_session), ws=
     site = get_or_404(session, Site, site_id, ws)
     data = body.model_dump(exclude_unset=True)
     if "base_url" in data and site.kind == "demo":
-        raise HTTPException(400, "L'adresse de la boutique démo ne se modifie pas.")
+        raise HTTPException(400, "The demo shop address cannot be changed.")
     if "demo_traps" in data and site.kind != "demo":
-        raise HTTPException(400, "Les pièges ne concernent que la boutique démo.")
+        raise HTTPException(400, "Traps only apply to the demo shop.")
     for key, value in data.items():
         setattr(site, key, _normalize(value) if key == "base_url" else value)
     return serial.site(site)

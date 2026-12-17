@@ -16,7 +16,7 @@ interface Form {
   consent_expires: string; own_email_ack: boolean
 }
 
-const DEFAULT_TEST = [{ k: 'Nom', v: 'Jean Test' }, { k: 'E-mail', v: 'jean.test@example.com' }]
+const DEFAULT_TEST = [{ k: 'Name', v: 'Jean Test' }, { k: 'Email', v: 'jean.test@example.com' }]
 
 function toForm(t: Task): Form {
   return {
@@ -76,19 +76,23 @@ export default function TaskEditor() {
     },
     onSuccess: ({ t, andLaunch }) => {
       qc.invalidateQueries({ queryKey: ['site', siteId] }); qc.invalidateQueries({ queryKey: ['tasks'] }); qc.setQueryData(['task', t.id], t)
-      if (t.problems?.length) { navigate(`/taches/${t.id}`, { replace: true }); return }
-      navigate(`/sites/${siteId}?tab=taches`)
+      if (t.problems?.length) { navigate(`/tasks/${t.id}`, { replace: true }); return }
+      navigate(`/sites/${siteId}?tab=tasks`)
       if (andLaunch) open({ siteId, taskIds: [t.id], agentIds: t.agent_ids })
     },
   })
-  const archive = useMutation({ mutationFn: () => del(`/tasks/${taskId}`), onSuccess: () => navigate(`/sites/${siteId}?tab=taches`) })
+  const archive = useMutation({ mutationFn: () => del(`/tasks/${taskId}`), onSuccess: () => navigate(`/sites/${siteId}?tab=tasks`) })
 
   if (!f || !catalog.data || !site.data) return <Loading />
   const cat = catalog.data
   const problems = existing.data?.problems ?? []
-  const preview = [f.instruction.trim(),
-    f.test.some((r) => r.k.trim()) ? `Données de test :\n${f.test.filter((r) => r.k.trim()).map((r) => `- ${r.k} : ${r.v}`).join('\n')}` : '',
-    cat.safety_rules[f.safety_level], f.stop_point.trim() ? `Point d'arrêt : ${f.stop_point.trim()}` : ''].filter(Boolean).join('\n\n')
+  // Mirrors portal/launching.py compose_instruction exactly: goal + test data + safety rule + stop point.
+  const testRows = Object.entries(body?.test_data ?? {})
+  const previewParts = [f.instruction.trim()]
+  if (testRows.length) previewParts.push(`Test data:\n${testRows.map(([k, v]) => `- ${k}: ${v}`).join('\n')}`)
+  previewParts.push(cat.safety_rules[f.safety_level])
+  if (f.stop_point.trim()) previewParts.push(`Stop point: ${f.stop_point.trim()}`)
+  const preview = previewParts.join('\n\n')
   const applyTemplate = (id: string) => {
     const t = cat.templates.find((x) => x.id === id)
     if (!t) return
@@ -100,15 +104,15 @@ export default function TaskEditor() {
 
   return (
     <>
-      <PageHead back={<Link to={`/sites/${siteId}?tab=taches`} className="row soft" style={{ gap: 4, textDecoration: 'none' }}><ArrowLeft size={14} aria-hidden /> {site.data.name}</Link>}
-        title={taskId ? f.name || 'Tâche' : 'Nouvelle tâche'}
-        sub="Décrivez l'objectif final en langage courant. L'agent reçoit cet objectif, les données de test et la règle de sécurité ; le juge vérifiera ensuite si l'objectif est réellement atteint." />
+      <PageHead back={<Link to={`/sites/${siteId}?tab=tasks`} className="row soft" style={{ gap: 4, textDecoration: 'none' }}><ArrowLeft size={14} aria-hidden /> {site.data.name}</Link>}
+        title={taskId ? f.name || 'Task' : 'New task'}
+        sub="Describe the end goal in plain language. The agent receives this goal, the test data and the safety rule; the judge then checks whether the goal was really reached." />
 
       {problems.map((p) => <div key={p.code} style={{ marginBottom: 'var(--s3)' }}><Note kind="alert">{p.message}</Note></div>)}
 
       <div className="grid-12">
         <div className="span-7" style={{ display: 'grid', gap: 'var(--s5)', alignContent: 'start' }}>
-          <Section idx="1" title="Modèle de tâche">
+          <Section idx="1" title="Task template">
             <div className="choice-list">
               {cat.templates.map((t) => (
                 <label key={t.id} className="choice">
@@ -120,100 +124,100 @@ export default function TaskEditor() {
             </div>
           </Section>
 
-          <Section idx="2" title="Objectif">
+          <Section idx="2" title="Goal">
             <div className="form-grid">
-              <div className="field" style={{ gridColumn: 'span 12' }}><label htmlFor="t-name">Nom de la tâche</label>
-                <input id="t-name" className="input" value={f.name} onChange={(e) => set('name', e.target.value)} placeholder="Ex. Ajouter un casque au panier" /></div>
-              <div className="field" style={{ gridColumn: 'span 12' }}><label htmlFor="t-url">URL de départ</label>
+              <div className="field" style={{ gridColumn: 'span 12' }}><label htmlFor="t-name">Task name</label>
+                <input id="t-name" className="input" value={f.name} onChange={(e) => set('name', e.target.value)} placeholder="e.g. Add a headset to the cart" /></div>
+              <div className="field" style={{ gridColumn: 'span 12' }}><label htmlFor="t-url">Start URL</label>
                 <input id="t-url" className="input mono" value={f.start_url} onChange={(e) => set('start_url', e.target.value)} /></div>
-              <div className="field" style={{ gridColumn: 'span 12' }}><label htmlFor="t-ins">Instruction pour l'agent</label>
+              <div className="field" style={{ gridColumn: 'span 12' }}><label htmlFor="t-ins">Instruction for the agent</label>
                 <textarea id="t-ins" className="textarea" value={f.instruction} onChange={(e) => set('instruction', e.target.value)} />
-                <span className="hint">Remplacez les {'{repères}'} du modèle par vos valeurs. Écrivez le résultat attendu, pas le chemin à suivre.</span></div>
+                <span className="hint">Replace the template's {'{placeholders}'} with your values. Write the expected result, not the path to follow.</span></div>
             </div>
           </Section>
 
-          <Section idx="3" title="Données de test" aside={<span>Jamais de vraie adresse : utilisez @example.com</span>}>
+          <Section idx="3" title="Test data" aside={<span>Never a real address: use @example.com</span>}>
             <div style={{ display: 'grid', gap: 'var(--s2)' }}>
               {f.test.map((r, i) => (
                 <div key={i} className="row" style={{ flexWrap: 'nowrap' }}>
-                  <input className="input" style={{ maxWidth: 200 }} aria-label="Nom du champ" value={r.k} onChange={(e) => set('test', f.test.map((x, j) => (j === i ? { ...x, k: e.target.value } : x)))} />
-                  <input className="input" aria-label={`Valeur de ${r.k}`} value={r.v} onChange={(e) => set('test', f.test.map((x, j) => (j === i ? { ...x, v: e.target.value } : x)))} />
-                  <button className="icon-btn" title="Retirer" onClick={() => set('test', f.test.filter((_, j) => j !== i))}><Trash2 aria-hidden /><span className="visually-hidden">Retirer</span></button>
+                  <input className="input" style={{ maxWidth: 200 }} aria-label="Field name" placeholder="Field" value={r.k} onChange={(e) => set('test', f.test.map((x, j) => (j === i ? { ...x, k: e.target.value } : x)))} />
+                  <input className="input" aria-label={`Value of ${r.k}`} placeholder="Value" value={r.v} onChange={(e) => set('test', f.test.map((x, j) => (j === i ? { ...x, v: e.target.value } : x)))} />
+                  <button className="icon-btn" title="Remove" onClick={() => set('test', f.test.filter((_, j) => j !== i))}><Trash2 aria-hidden /><span className="visually-hidden">Remove</span></button>
                 </div>
               ))}
-              <button className="btn small" style={{ justifySelf: 'start' }} onClick={() => set('test', [...f.test, { k: '', v: '' }])}><Plus aria-hidden /> Ajouter une donnée</button>
+              <button className="btn small" style={{ justifySelf: 'start' }} onClick={() => set('test', [...f.test, { k: '', v: '' }])}><Plus aria-hidden /> Add a field</button>
               {problems.some((p) => p.code === 'email_reel') && (
                 <label className="check"><input type="checkbox" checked={f.own_email_ack} onChange={(e) => set('own_email_ack', e.target.checked)} />
-                  Je confirme contrôler cette adresse : le site pourra y envoyer de vrais e-mails.</label>
+                  I confirm I control this address: the site may send real emails to it.</label>
               )}
             </div>
           </Section>
 
-          <Section idx="4" title="Sécurité">
+          <Section idx="4" title="Safety">
             <div className="choice-list">
               {(Object.keys(cat.safety_levels) as SafetyLevel[]).map((lvl) => (
                 <label key={lvl} className="choice">
                   <input type="radio" name="safety" checked={f.safety_level === lvl} onChange={() => set('safety_level', lvl)} />
-                  <span><b>{cat.safety_levels[lvl]}</b><span className="muted" style={{ display: 'block', fontSize: 'var(--fs-xs)' }}>{cat.safety_rules[lvl].split(' : ').slice(1).join(' : ')}</span></span>
-                  {lvl === 'transactionnel' && third ? <span className="tag warn">accord écrit requis</span> : <span />}
+                  <span><b>{cat.safety_levels[lvl]}</b><span className="muted" style={{ display: 'block', fontSize: 'var(--fs-xs)' }}>{cat.safety_rules[lvl].replace(/^[^:]*?\s?:\s/, '')}</span></span>
+                  {lvl === 'transactionnel' && third ? <span className="tag warn">written consent required</span> : <span />}
                 </label>
               ))}
             </div>
             {f.safety_level === 'transactionnel' && third && (
               <div className="form-grid" style={{ marginTop: 'var(--s4)' }}>
-                <div className="field" style={{ gridColumn: 'span 6' }}><label htmlFor="c-by">Accord donné par</label><input id="c-by" className="input" value={f.consent_by} onChange={(e) => set('consent_by', e.target.value)} placeholder="Nom, fonction" /></div>
+                <div className="field" style={{ gridColumn: 'span 6' }}><label htmlFor="c-by">Consent given by</label><input id="c-by" className="input" value={f.consent_by} onChange={(e) => set('consent_by', e.target.value)} placeholder="Name, role" /></div>
                 <div className="field" style={{ gridColumn: 'span 3' }}><label htmlFor="c-date">Date</label><input id="c-date" type="date" className="input" value={f.consent_date} onChange={(e) => set('consent_date', e.target.value)} /></div>
-                <div className="field" style={{ gridColumn: 'span 3' }}><label htmlFor="c-exp">Expire le</label><input id="c-exp" type="date" className="input" value={f.consent_expires} onChange={(e) => set('consent_expires', e.target.value)} /></div>
+                <div className="field" style={{ gridColumn: 'span 3' }}><label htmlFor="c-exp">Expires on</label><input id="c-exp" type="date" className="input" value={f.consent_expires} onChange={(e) => set('consent_expires', e.target.value)} /></div>
               </div>
             )}
-            <div className="field" style={{ marginTop: 'var(--s4)' }}><label htmlFor="t-stop">Point d'arrêt (facultatif)</label>
-              <input id="t-stop" className="input" value={f.stop_point} onChange={(e) => set('stop_point', e.target.value)} placeholder="Ex. ne jamais cliquer sur « Payer »" /></div>
+            <div className="field" style={{ marginTop: 'var(--s4)' }}><label htmlFor="t-stop">Stop point (optional)</label>
+              <input id="t-stop" className="input" value={f.stop_point} onChange={(e) => set('stop_point', e.target.value)} placeholder="e.g. never click “Pay”" /></div>
           </Section>
 
-          <Section idx="5" title="Agents et répétitions">
+          <Section idx="5" title="Agents and repetitions">
             <div className="choice-list">
               {agents.data?.filter((a) => a.enabled || f.agent_ids.includes(a.id)).map((a) => (
                 <label key={a.id} className="choice">
                   <input type="checkbox" checked={f.agent_ids.includes(a.id)} onChange={() => set('agent_ids', f.agent_ids.includes(a.id) ? f.agent_ids.filter((x) => x !== a.id) : [...f.agent_ids, a.id])} />
-                  <AgentPlate agent={a} /><span className="muted num" style={{ fontSize: 'var(--fs-xs)' }}>{a.price_in}/{a.price_out} $ par M tokens</span>
+                  <AgentPlate agent={a} /><span className="muted num" style={{ fontSize: 'var(--fs-xs)' }}>${a.price_in}/${a.price_out} per M tokens</span>
                 </label>
               ))}
             </div>
             <div className="form-grid" style={{ marginTop: 'var(--s4)' }}>
-              <div className="field" style={{ gridColumn: 'span 4' }}><span className="label" id="t-runs">Essais par agent</span>
+              <div className="field" style={{ gridColumn: 'span 4' }}><span className="label" id="t-runs">Runs per agent</span>
                 <div className="segmented" role="group" aria-labelledby="t-runs">{[1, 3, 5].map((n) => <button key={n} type="button" aria-pressed={f.runs_per_agent === n} onClick={() => set('runs_per_agent', n)}>{n}</button>)}</div>
-                <span className="hint">3 = rapport client · 5 = baromètre</span></div>
-              <div className="field" style={{ gridColumn: 'span 4' }}><label htmlFor="t-max">Étapes maximum</label>
-                <input id="t-max" type="number" min={3} max={60} className="input" value={f.max_steps} placeholder="25 par défaut" onChange={(e) => set('max_steps', e.target.value)} /></div>
+                <span className="hint">3 = client report · 5 = benchmark</span></div>
+              <div className="field" style={{ gridColumn: 'span 4' }}><label htmlFor="t-max">Maximum steps</label>
+                <input id="t-max" type="number" min={3} max={60} className="input" value={f.max_steps} placeholder="25 by default" onChange={(e) => set('max_steps', e.target.value)} /></div>
               <div className="field" style={{ gridColumn: 'span 4' }}><span className="label" id="t-imp">Importance</span>
                 <div className="segmented" role="group" aria-labelledby="t-imp">
-                  <button type="button" aria-pressed={f.importance === 1} onClick={() => set('importance', 1)}>Normale</button>
-                  <button type="button" aria-pressed={f.importance === 2} onClick={() => set('importance', 2)}>Critique ×2</button>
+                  <button type="button" aria-pressed={f.importance === 1} onClick={() => set('importance', 1)}>Normal</button>
+                  <button type="button" aria-pressed={f.importance === 2} onClick={() => set('importance', 2)}>Critical ×2</button>
                 </div></div>
             </div>
           </Section>
 
           <details>
-            <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Critères fixes (facultatif, contre-vérification du juge)</summary>
+            <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Fixed criteria (optional, cross-check of the judge)</summary>
             <div className="form-grid" style={{ marginTop: 'var(--s4)' }}>
-              <div className="field" style={{ gridColumn: 'span 12' }}><label htmlFor="t-su">L'URL finale contient</label><input id="t-su" className="input mono" value={f.success_url_contains} onChange={(e) => set('success_url_contains', e.target.value)} /></div>
-              <div className="field" style={{ gridColumn: 'span 12' }}><label htmlFor="t-st">La page finale contient (une ligne par texte)</label><textarea id="t-st" className="textarea" value={f.success_text} onChange={(e) => set('success_text', e.target.value)} /></div>
+              <div className="field" style={{ gridColumn: 'span 12' }}><label htmlFor="t-su">The final URL contains</label><input id="t-su" className="input mono" value={f.success_url_contains} onChange={(e) => set('success_url_contains', e.target.value)} /></div>
+              <div className="field" style={{ gridColumn: 'span 12' }}><label htmlFor="t-st">The final page contains (one line per text)</label><textarea id="t-st" className="textarea" value={f.success_text} onChange={(e) => set('success_text', e.target.value)} /></div>
             </div>
           </details>
         </div>
 
         <aside className="span-5" style={{ position: 'sticky', top: 80, alignSelf: 'start', display: 'grid', gap: 'var(--s4)' }}>
           <div style={{ borderTop: '2px solid var(--rule)', paddingTop: 'var(--s3)' }}>
-            <h2 className="sub-head">Instruction envoyée à l'agent</h2>
+            <h2 className="sub-head">Instruction sent to the agent</h2>
             <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'var(--mono)', fontSize: 12, lineHeight: 1.55, background: 'var(--paper-2)', padding: 'var(--s4)', margin: 0, maxHeight: '52vh', overflow: 'auto' }}>{preview || '—'}</pre>
           </div>
           <ErrorNote error={save.error} />
           <div className="row">
-            <button className="btn primary" disabled={!valid || save.isPending} onClick={() => save.mutate(true)}>Enregistrer et lancer</button>
-            <button className="btn" disabled={!valid || save.isPending} onClick={() => save.mutate(false)}>Enregistrer</button>
-            {taskId && <button className="btn ghost" onClick={() => { if (confirm('Archiver cette tâche ? Ses essais restent consultables.')) archive.mutate() }}>Archiver</button>}
+            <button className="btn primary" disabled={!valid || save.isPending} onClick={() => save.mutate(true)}>Save and launch</button>
+            <button className="btn" disabled={!valid || save.isPending} onClick={() => save.mutate(false)}>Save</button>
+            {taskId && <button className="btn ghost" onClick={() => { if (confirm('Archive this task? Its runs remain viewable.')) archive.mutate() }}>Archive</button>}
           </div>
-          {!f.agent_ids.length && <p className="muted" style={{ fontSize: 'var(--fs-xs)' }}>Choisissez au moins un agent.</p>}
+          {!f.agent_ids.length && <p className="muted" style={{ fontSize: 'var(--fs-xs)' }}>Choose at least one agent.</p>}
         </aside>
       </div>
     </>

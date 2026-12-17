@@ -24,18 +24,18 @@ export default function App() {
           <Route path="/" element={<Today />} />
           <Route path="/sites" element={<Sites />} />
           <Route path="/sites/:id" element={<SiteDetail />} />
-          <Route path="/taches/nouvelle" element={<TaskEditor />} />
-          <Route path="/taches/:id" element={<TaskEditor />} />
-          <Route path="/essais" element={<Runs />} />
-          <Route path="/essais/:id" element={<RunDetail />} />
-          <Route path="/analyses" element={<Analyses />} />
-          <Route path="/analyses/:tab" element={<Analyses />} />
-          <Route path="/comparer" element={<Compare />} />
-          <Route path="/avant-apres" element={<BeforeAfter />} />
-          <Route path="/planifications" element={<Schedules />} />
+          <Route path="/tasks/new" element={<TaskEditor />} />
+          <Route path="/tasks/:id" element={<TaskEditor />} />
+          <Route path="/runs" element={<Runs />} />
+          <Route path="/runs/:id" element={<RunDetail />} />
+          <Route path="/analytics" element={<Analyses />} />
+          <Route path="/analytics/:tab" element={<Analyses />} />
+          <Route path="/compare" element={<Compare />} />
+          <Route path="/before-after" element={<BeforeAfter />} />
+          <Route path="/schedules" element={<Schedules />} />
           <Route path="/agents" element={<Agents />} />
-          <Route path="/reglages" element={<Settings />} />
-          <Route path="*" element={<Empty title="Page introuvable">Cette adresse ne correspond à aucune page du portail.</Empty>} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="*" element={<Empty title="Page not found">This address does not match any page in the portal.</Empty>} />
         </Routes>
       </Layout>
     </LaunchProvider>

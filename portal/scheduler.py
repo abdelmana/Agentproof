@@ -1,4 +1,4 @@
-"""Planifications cron (APScheduler). La base est la source de vérité ; les tâches APScheduler en découlent."""
+"""Cron schedules (APScheduler). The database is the source of truth; APScheduler jobs derive from it."""
 import logging
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -25,12 +25,12 @@ def trigger_for(cron, tz=settings.TIMEZONE):
     try:
         return CronTrigger.from_crontab(cron.strip(), timezone=ZoneInfo(tz))
     except (ValueError, KeyError) as exc:
-        raise CronError(f"Expression cron invalide : {exc}") from exc
+        raise CronError(f"Invalid cron expression: {exc}") from exc
 
 
 def describe(cron):
     options = Options()
-    options.locale_code = "fr_FR"
+    options.locale_code = "en_US"
     options.use_24hour_time_format = True
     try:
         text = ExpressionDescriptor(cron.strip(), options).get_description()
@@ -102,17 +102,17 @@ def start():
 
 
 def _auto_pause_reason(s, schedule):
-    """Pause automatique : 3 erreurs techniques de suite, ou 3 CAPTCHA de suite sur un site tiers."""
+    """Automatic pause: 3 technical errors in a row, or 3 CAPTCHAs in a row on a third-party site."""
     last = s.scalars(select(Run).join(Launch, Run.launch_id == Launch.id)
                      .where(Launch.schedule_id == schedule.id, Run.status.in_(["done", "error"]))
                      .order_by(Run.finished_at.desc()).limit(3)).all()
     if len(last) < 3:
         return ""
     if all(r.verdict_code == "erreur_technique" for r in last):
-        return "3 erreurs techniques de suite : vérifiez le site ou l'accès au modèle."
+        return "3 technical errors in a row: check the site or access to the model."
     if all(r.verdict_code == "bloque_captcha" and (r.task_snapshot or {}).get("site_ownership") != "proprietaire"
            for r in last):
-        return "3 blocages CAPTCHA de suite sur un site tiers : le site se protège, planification suspendue."
+        return "3 CAPTCHA blocks in a row on a third-party site: the site is protecting itself, schedule paused."
     return ""
 
 
@@ -125,21 +125,21 @@ def fire(schedule_id, manual=False):
         reason = _auto_pause_reason(s, schedule)
         if reason and not manual:
             schedule.paused_reason, schedule.paused_at = reason, utcnow()
-            schedule.last_fire_status = "Mise en pause automatique"
+            schedule.last_fire_status = "Paused automatically"
             remove(schedule.id)
             return None
         active = s.scalar(select(Launch.id).where(Launch.schedule_id == schedule.id,
                                                   Launch.status.in_(["en_file", "en_cours"])))
         if active:
-            schedule.last_fire_status = "Ignoré : la campagne précédente n'est pas terminée."
+            schedule.last_fire_status = "Skipped: the previous campaign is not finished."
             return None
         try:
             launch = launching.create_launch(s, schedule.workspace_id, schedule.task_ids, schedule.agent_ids,
                                              schedule.runs_per_pair, trigger="planifie", schedule_id=schedule.id,
                                              label=schedule.name, confirm_cost=True)
         except launching.LaunchError as exc:
-            schedule.last_fire_status = f"Non lancé : {exc}"
-            log.warning("Planification %s non lancée : %s", schedule_id, exc)
+            schedule.last_fire_status = f"Not launched: {exc}"
+            log.warning("Schedule %s not launched: %s", schedule_id, exc)
             return None
-        schedule.last_fire_status = f"Campagne n° {launch.id} lancée"
+        schedule.last_fire_status = f"Campaign #{launch.id} launched"
         return launch.id

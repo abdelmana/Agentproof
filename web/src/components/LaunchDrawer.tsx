@@ -28,7 +28,7 @@ export function LaunchProvider({ children }: { children: ReactNode }) {
   return (
     <LaunchCtx.Provider value={{ open }}>
       {children}
-      <Drawer open={preset !== null} onClose={() => setPreset(null)} title="Lancer un essai">
+      <Drawer open={preset !== null} onClose={() => setPreset(null)} title="Launch a run">
         {preset && <LaunchForm preset={preset} onDone={() => setPreset(null)} />}
       </Drawer>
     </LaunchCtx.Provider>
@@ -51,7 +51,7 @@ function LaunchForm({ preset, onDone }: { preset: Preset; onDone: () => void }) 
 
   const enabledAgents = useMemo(() => agents.data?.filter((a) => a.enabled) ?? [], [agents.data])
 
-  // Pré-sélection : premier site, agents par défaut de la tâche.
+  // Pre-selection: first site, the task's default agents.
   useEffect(() => { if (!siteId && sites.data?.length) setSiteId(sites.data[0].id) }, [sites.data, siteId])
   useEffect(() => {
     if (!tasks.data) return
@@ -81,7 +81,7 @@ function LaunchForm({ preset, onDone }: { preset: Preset; onDone: () => void }) 
       qc.invalidateQueries({ queryKey: ['queue'] })
       qc.invalidateQueries({ queryKey: ['runs'] })
       onDone()
-      navigate(l.first_run_id ? `/essais/${l.first_run_id}` : '/')
+      navigate(l.first_run_id ? `/runs/${l.first_run_id}` : '/')
     },
   })
 
@@ -99,14 +99,14 @@ function LaunchForm({ preset, onDone }: { preset: Preset; onDone: () => void }) 
       </div>
 
       <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend className="label" style={{ marginBottom: 6 }}>Tâches</legend>
-        {tasks.data?.length === 0 && <p className="muted">Ce site n'a pas encore de tâche.</p>}
+        <legend className="label" style={{ marginBottom: 6 }}>Tasks</legend>
+        {tasks.data?.length === 0 && <p className="muted">This site has no tasks yet.</p>}
         <div className="choice-list">
           {tasks.data?.map((t) => (
             <label key={t.id} className="choice">
               <input type="checkbox" checked={taskIds.includes(t.id)} onChange={() => setTaskIds(toggle(taskIds, t.id))} />
-              <span><b>{t.name}</b><br /><span className="muted" style={{ fontSize: 'var(--fs-xs)' }}>{t.safety_label} · {t.max_steps ?? 'étapes par défaut'}{t.max_steps ? ' étapes max' : ''}</span></span>
-              {t.problems?.length ? <span className="tag alert">à corriger</span> : <span />}
+              <span><b>{t.name}</b><br /><span className="muted" style={{ fontSize: 'var(--fs-xs)' }}>{t.safety_label} · {t.max_steps ?? 'default steps'}{t.max_steps ? ' steps max' : ''}</span></span>
+              {t.problems?.length ? <span className="tag alert">needs fixing</span> : <span />}
             </label>
           ))}
         </div>
@@ -121,7 +121,7 @@ function LaunchForm({ preset, onDone }: { preset: Preset; onDone: () => void }) 
               <label key={a.id} className="choice">
                 <input type="checkbox" checked={agentIds.includes(a.id)} onChange={() => setAgentIds(toggle(agentIds, a.id))} />
                 <AgentPlate agent={a} />
-                <span className="num muted" style={{ fontSize: 'var(--fs-xs)' }}>{pair ? `≈ ${fmtUsd(pair.likely)} / essai` : ''}</span>
+                <span className="num muted" style={{ fontSize: 'var(--fs-xs)' }}>{pair ? `≈ ${fmtUsd(pair.likely)} / run` : ''}</span>
               </label>
             )
           })}
@@ -129,37 +129,37 @@ function LaunchForm({ preset, onDone }: { preset: Preset; onDone: () => void }) 
       </fieldset>
 
       <div className="field">
-        <span className="label" id="l-runs">Essais par agent</span>
+        <span className="label" id="l-runs">Runs per agent</span>
         <div className="row">
           <div className="segmented" role="group" aria-labelledby="l-runs">
             {[1, 3, 5].map((n) => <button key={n} type="button" aria-pressed={runs === n} onClick={() => setRuns(n)}>{n}</button>)}
           </div>
-          <span className="hint muted" style={{ fontSize: 'var(--fs-xs)' }}>3 pour un rapport client, 5 pour publier.</span>
+          <span className="hint muted" style={{ fontSize: 'var(--fs-xs)' }}>3 for a client report, 5 to publish.</span>
         </div>
       </div>
 
       <div style={{ borderTop: '2px solid var(--rule)', paddingTop: 'var(--s4)', display: 'grid', gap: 'var(--s3)' }}>
         <div className="row" style={{ alignItems: 'baseline' }}>
-          <span className="label">Coût estimé</span>
+          <span className="label">Estimated cost</span>
           <span className="spacer" />
           <span style={{ fontSize: 'var(--fs-2xl)', fontWeight: 650, fontStretch: '78%' }}>{estimate ? `≈ ${fmtUsd(estimate.likely_usd)}` : '—'}</span>
         </div>
         {estimate && (
           <p className="muted" style={{ fontSize: 'var(--fs-xs)' }}>
-            {estimate.runs} essai{estimate.runs > 1 ? 's' : ''} · pire cas {fmtUsd(estimate.worst_usd)} · reste aujourd'hui {fmtUsd(estimate.budget.remaining_today)} sur {fmtUsd(estimate.budget.daily_budget)}
+            {estimate.runs} run{estimate.runs === 1 ? '' : 's'} · worst case {fmtUsd(estimate.worst_usd)} · {fmtUsd(estimate.budget.remaining_today)} left today of {fmtUsd(estimate.budget.daily_budget)}
             {estimate.pairs[0] && ` · ${estimate.pairs[0].basis}`}
           </p>
         )}
         {estError && <Note kind="alert">{estError}</Note>}
-        {estimate?.problems.map((p) => <Note key={p.code + p.task} kind="alert"><b>{p.task}</b> : {p.message}</Note>)}
-        {estimate?.over_budget && <Note kind="alert">Budget insuffisant pour cette campagne. Réduisez le nombre d'essais ou relevez le budget dans config.toml.</Note>}
+        {estimate?.problems.map((p) => <Note key={p.code + p.task} kind="alert"><b>{p.task}</b>: {p.message}</Note>)}
+        {estimate?.over_budget && <Note kind="alert">Not enough budget for this campaign. Reduce the number of runs or raise the budget in config.toml.</Note>}
         {estimate?.needs_confirmation && !estimate.over_budget && (
           <label className="check"><input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />
-            Je confirme un coût estimé de {fmtUsd(estimate.likely_usd)}.</label>
+            I confirm an estimated cost of {fmtUsd(estimate.likely_usd)}.</label>
         )}
         {err && <Note kind="alert">{err.message}</Note>}
         <button className="btn primary" style={{ justifyContent: 'center', height: 44 }} disabled={blocked || launch.isPending} onClick={() => launch.mutate()}>
-          <Play aria-hidden /> {launch.isPending ? 'Lancement…' : estimate ? `Lancer ${estimate.runs} essai${estimate.runs > 1 ? 's' : ''}` : 'Lancer'}
+          <Play aria-hidden /> {launch.isPending ? 'Launching…' : estimate ? `Launch ${estimate.runs} run${estimate.runs === 1 ? '' : 's'}` : 'Launch'}
         </button>
       </div>
     </>

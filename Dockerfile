@@ -12,12 +12,15 @@ COPY web/ ./
 RUN npm run build
 
 # --- 2. Python runtime with Chromium ---------------------------------------------------
-FROM python:3.12-slim
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
+# Pinned to Debian 12 (bookworm): a distribution Playwright's system-dependency installer supports.
+FROM python:3.12-slim-bookworm
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 DEBIAN_FRONTEND=noninteractive
 WORKDIR /app
 COPY requirements.txt ./
-RUN pip install -r requirements.txt \
- && python -m playwright install --with-deps chromium
+RUN pip install -r requirements.txt
+RUN python -m playwright install-deps chromium \
+ && python -m playwright install chromium \
+ && rm -rf /var/lib/apt/lists/*
 COPY crashtest/ crashtest/
 COPY portal/ portal/
 COPY demo_site/ demo_site/

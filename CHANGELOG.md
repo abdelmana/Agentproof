@@ -1,12 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Relicensed under the Functional Source License 1.1 with an Apache 2.0 future license (FSL-1.1-ALv2):
+  free for internal use, professional services, education and research; each version becomes Apache 2.0 after two years.
+
 ## v0.1.0 — first public release
 
 **Agentproof sends real AI agents to do real tasks on a website and returns a verdict backed by verified proof.**
 
 ### Engine
 - Browsing agent on Playwright: accessibility-aware element list, optional screenshot (vision mode), one tool call per turn
-  (click, type, select, scroll, wait, back, finish, give up), French error messages with the raw detail kept.
+  (click, type, select, scroll, wait, back, finish, give up), plain-English error messages with the raw detail kept.
 - Independent judge: verdict + up to three word-for-word quotes, each verified against the pages actually visited;
   a success without a verified quote becomes *needs review*; false successes are caught.
 - Exhibits captured with the quote highlighted in the live page; one screenshot per step; full video with a verdict end card.

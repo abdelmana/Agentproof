@@ -7,7 +7,7 @@
 [![CI](https://github.com/abdelmana/Agentproof/actions/workflows/ci.yml/badge.svg)](https://github.com/abdelmana/Agentproof/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.12%2B-0d0d0d)
 ![Providers](https://img.shields.io/badge/models-Anthropic%20%C2%B7%20OpenAI%20%C2%B7%20Bedrock%20%C2%B7%20any%20OpenAI--compatible-0d0d0d)
-![License](https://img.shields.io/badge/license-all%20rights%20reserved-0d0d0d)
+[![License: FSL-1.1-ALv2](https://img.shields.io/badge/license-FSL--1.1--ALv2-0d0d0d)](LICENSE.md)
 
 <img src="docs/images/proof.png" alt="The proof page: verdict, cause, video with step scrubber, and the judge's verified exhibits" width="900">
 
@@ -215,6 +215,12 @@ with the frontend build.
 
 ## License
 
-Copyright © 2026 abdelmana. **All rights reserved.** The source is published for evaluation and discussion only; no licence to use,
-copy, modify or distribute it is granted without prior written permission. See [`LICENSE`](LICENSE).
-For partnerships, licensing or acquisition enquiries, open an issue or contact [@abdelmana](https://github.com/abdelmana).
+Agentproof is released under the [Functional Source License, Version 1.1, ALv2 Future License](LICENSE.md) (FSL-1.1-ALv2).
+
+- **You can** use it internally, audit your own sites or your clients' sites as a professional service, modify it,
+  and use it for non-commercial education and research.
+- **You cannot** offer it, or something substantially similar, as a competing commercial product or service.
+- **Every version becomes Apache 2.0** two years after its release.
+
+Copyright © 2026 abdelmana. For commercial licensing, partnerships or acquisition enquiries, open an issue or contact
+[@abdelmana](https://github.com/abdelmana).

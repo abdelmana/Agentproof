@@ -11,7 +11,10 @@
 
 <img src="docs/images/proof.png" alt="The proof page: verdict, cause, video with step scrubber, and the judge's verified exhibits" width="900">
 
-**[▶ Watch the 30-second tour](docs/media/agentproof-demo.webm)** · [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/abdelmana/Agentproof)
+https://github.com/user-attachments/assets/eccf9442-de4a-4423-bf17-8700e607c600
+
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/abdelmana/Agentproof)
+
 
 </div>
 

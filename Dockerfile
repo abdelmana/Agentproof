@@ -11,15 +11,18 @@ RUN npm ci
 COPY web/ ./
 RUN npm run build
 
-# --- 2. Runtime: official Playwright image (Chromium and its system libraries preinstalled) ---
-ARG PLAYWRIGHT_VERSION=1.66.0
-FROM mcr.microsoft.com/playwright/python:v${PLAYWRIGHT_VERSION}-noble
-ARG PLAYWRIGHT_VERSION
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_BREAK_SYSTEM_PACKAGES=1
+# --- 2. Python runtime with Chromium ---------------------------------------------------
+FROM python:3.12-slim-bookworm
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 DEBIAN_FRONTEND=noninteractive
 WORKDIR /app
+# libatomic1: required by the Node.js driver bundled with Playwright (missing from slim images).
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends libatomic1 \
+ && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt ./
-# Keep the Python package on the exact version whose browsers ship in the base image.
-RUN python3 -m pip install -r requirements.txt "playwright==${PLAYWRIGHT_VERSION}"
+RUN pip install -r requirements.txt
+RUN python -m playwright install --with-deps chromium \
+ && rm -rf /var/lib/apt/lists/*
 COPY crashtest/ crashtest/
 COPY portal/ portal/
 COPY demo_site/ demo_site/
@@ -27,4 +30,4 @@ COPY run.py config.example.toml ./
 COPY --from=web /web/dist web/dist
 EXPOSE 8765
 VOLUME ["/app/data"]
-CMD ["python3", "-m", "portal", "--host", "0.0.0.0", "--no-browser"]
+CMD ["python", "-m", "portal", "--host", "0.0.0.0", "--no-browser"]
